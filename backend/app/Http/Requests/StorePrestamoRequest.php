@@ -2,28 +2,40 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Contracts\Validation\ValidationRule;
+use App\Models\Prestamo;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
+/**
+ * Valida el formato de la solicitud. Las reglas de negocio (sanción, límite
+ * de 3 libros, vencidos, disponibilidad) se validan en PrestamoService dentro
+ * de la transacción, con las filas bloqueadas.
+ */
 class StorePrestamoRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
-        return false;
+        return $this->user()->can('gestionar-biblioteca');
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
-            //
+            'id_socio' => ['required', 'integer', Rule::exists('socios', 'id_socio')],
+            'id_ejemplar' => ['required', 'integer', Rule::exists('ejemplares', 'id_ejemplar')],
+            'tipo' => ['required', Rule::in([Prestamo::TIPO_NORMAL, Prestamo::TIPO_SALA])],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'id_socio.required' => 'Debe seleccionar un socio.',
+            'id_socio.exists' => 'El socio seleccionado no existe.',
+            'id_ejemplar.required' => 'Debe seleccionar un ejemplar.',
+            'id_ejemplar.exists' => 'El ejemplar seleccionado no existe.',
+            'tipo.required' => 'Seleccione el tipo de préstamo.',
+            'tipo.in' => 'El tipo de préstamo debe ser normal o en sala.',
         ];
     }
 }

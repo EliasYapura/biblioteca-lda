@@ -2,65 +2,79 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Reserva;
+use App\Http\Requests\CancelarReservaRequest;
 use App\Http\Requests\StoreReservaRequest;
-use App\Http\Requests\UpdateReservaRequest;
+use App\Models\Reserva;
+use App\Services\ReservaService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\View\View;
 
 class ReservaController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+    public const FILTROS = [
+        'pendientes' => 'Pendientes', 'vencidas' => 'Vencidas', 'ejecutadas' => 'Ejecutadas',
+        'canceladas' => 'Canceladas', 'todos' => 'Todas',
+    ];
+
+    public function __construct(private ReservaService $reservas) {}
+
+    public function index(Request $request): View
     {
-        //
+        $filtro = array_key_exists((string) $request->query('filtro'), self::FILTROS) ? (string) $request->query('filtro') : 'pendientes';
+
+        $reservas = Reserva::with(['socio', 'ejemplar.libro'])
+            ->filtro($filtro)
+            ->orderByDesc('fecha_inicio')
+            ->orderByDesc('fecha_creacion')
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('reservas.index', ['reservas' => $reservas, 'filtro' => $filtro, 'filtros' => self::FILTROS]);
+    }
+
+    public function create(): View
+    {
+        return view('reservas.create');
+    }
+
+    public function store(StoreReservaRequest $request): RedirectResponse
+    {
+        $datos = $request->validated();
+
+        $this->reservas->crear(
+            $datos['id_socio'],
+            $datos['id_ejemplar'],
+            Carbon::parse($datos['fecha_inicio']),
+            Carbon::parse($datos['fecha_fin']),
+        );
+
+        return redirect()->route('reservas.index')->with('success', 'Reserva registrada correctamente.');
+    }
+
+    public function show(Reserva $reserva): View
+    {
+        $reserva->load(['socio', 'ejemplar.libro', 'prestamo']);
+
+        return view('reservas.show', compact('reserva'));
     }
 
     /**
-     * Show the form for creating a new resource.
+     * El socio retira el libro: la reserva se convierte en préstamo.
      */
-    public function create()
+    public function ejecutar(Reserva $reserva): RedirectResponse
     {
-        //
+        $prestamo = $this->reservas->ejecutar($reserva);
+
+        return redirect()->route('prestamos.show', $prestamo)
+            ->with('success', 'Reserva ejecutada: se registró el préstamo correspondiente.');
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(StoreReservaRequest $request)
+    public function cancelar(CancelarReservaRequest $request, Reserva $reserva): RedirectResponse
     {
-        //
-    }
+        $this->reservas->cancelar($reserva, $request->validated('motivo'));
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(Reserva $reserva)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Reserva $reserva)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(UpdateReservaRequest $request, Reserva $reserva)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Reserva $reserva)
-    {
-        //
+        return redirect()->route('reservas.index')->with('success', 'Reserva cancelada correctamente.');
     }
 }

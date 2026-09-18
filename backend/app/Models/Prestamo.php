@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\DiasHabiles;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -77,5 +78,59 @@ class Prestamo extends Model
     public function scopeVencidos(Builder $query): Builder
     {
         return $query->where('estado', self::ESTADO_ACTIVO)->where('fecha_vencimiento', '<', now());
+    }
+
+    /**
+     * Filtros del listado (legacy: prestamos/listado.php ?filtro=activos|devueltos|vencidos|todos).
+     */
+    public function scopeFiltro(Builder $query, string $filtro): Builder
+    {
+        return match ($filtro) {
+            'activos' => $query->activos(),
+            'devueltos' => $query->where('estado', self::ESTADO_DEVUELTO),
+            'vencidos' => $query->vencidos(),
+            default => $query,
+        };
+    }
+
+    // ====================================
+    // REGLAS DE NEGOCIO
+    // ====================================
+
+    public function estaActivo(): bool
+    {
+        return $this->estado === self::ESTADO_ACTIVO;
+    }
+
+    /**
+     * Activo y con la fecha de vencimiento ya superada.
+     */
+    public function estaVencido(): bool
+    {
+        return $this->estaActivo() && DiasHabiles::estaVencido($this->fecha_vencimiento);
+    }
+
+    public function diasRetraso(): int
+    {
+        return DiasHabiles::diasRetraso($this->fecha_vencimiento, $this->fecha_devolucion);
+    }
+
+    /**
+     * Motivo por el que no se puede renovar, o null si se puede.
+     * Regla: una sola renovación, y solo antes (o en el momento) del vencimiento.
+     */
+    public function motivoNoRenovable(): ?string
+    {
+        return match (true) {
+            $this->renovado => 'Este préstamo ya fue renovado anteriormente.',
+            ! $this->estaActivo() => 'El préstamo no está activo.',
+            $this->estaVencido() => 'El préstamo está vencido, no se puede renovar.',
+            default => null,
+        };
+    }
+
+    public function puedeRenovarse(): bool
+    {
+        return $this->motivoNoRenovable() === null;
     }
 }
