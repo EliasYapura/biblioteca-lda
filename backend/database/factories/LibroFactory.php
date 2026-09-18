@@ -2,10 +2,11 @@
 
 namespace Database\Factories;
 
+use App\Models\Libro;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Libro>
+ * @extends Factory<Libro>
  */
 class LibroFactory extends Factory
 {

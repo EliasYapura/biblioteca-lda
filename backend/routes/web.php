@@ -104,6 +104,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('can:portal-socio')->prefix('mi-cuenta')->name('portal.')
         ->controller(PortalSocioController::class)->group(function () {
             Route::get('perfil', 'perfil')->name('perfil');
+            Route::get('perfil/dni/{lado}', 'imagenDni')->whereIn('lado', ['frente', 'dorso'])->name('perfil.dni');
             Route::get('password', 'editPassword')->name('perfil.password.edit');
             Route::put('password', 'updatePassword')->name('perfil.password.update');
             Route::get('prestamos', 'prestamos')->name('prestamos');

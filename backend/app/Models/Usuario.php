@@ -16,7 +16,9 @@ class Usuario extends Authenticatable
     use HasFactory;
 
     public const ROL_ADMINISTRADOR = 'administrador';
+
     public const ROL_OPERADOR = 'operador';
+
     public const ROL_SOCIO = 'socio';
 
     public const ROLES = [self::ROL_ADMINISTRADOR, self::ROL_OPERADOR, self::ROL_SOCIO];
@@ -84,6 +86,38 @@ class Usuario extends Authenticatable
     public function scopeActivos(Builder $query): Builder
     {
         return $query->where('activo', true);
+    }
+
+    /**
+     * Búsqueda por nombre de usuario o por DNI/apellido/nombres del socio vinculado.
+     */
+    public function scopeBuscar(Builder $query, ?string $filtro): Builder
+    {
+        return $query->when($filtro, function (Builder $q, string $filtro) {
+            $q->where(function (Builder $q) use ($filtro) {
+                $q->where('nombre_usuario', 'like', "%{$filtro}%")
+                    ->orWhereHas('socio', fn (Builder $s) => $s->buscar($filtro));
+            });
+        });
+    }
+
+    /**
+     * Mismo orden que el legacy: administradores, operadores y socios; luego por nombre.
+     */
+    public function scopeOrdenadosPorRol(Builder $query): Builder
+    {
+        return $query
+            ->orderByRaw('CASE rol WHEN ? THEN 1 WHEN ? THEN 2 ELSE 3 END', [self::ROL_ADMINISTRADOR, self::ROL_OPERADOR])
+            ->orderBy('nombre_usuario');
+    }
+
+    public function getBadgeRolAttribute(): string
+    {
+        return match ($this->rol) {
+            self::ROL_ADMINISTRADOR => 'bg-danger',
+            self::ROL_OPERADOR => 'bg-warning text-dark',
+            default => 'bg-info',
+        };
     }
 
     // ====================================

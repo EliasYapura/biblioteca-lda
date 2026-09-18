@@ -3,16 +3,22 @@
 namespace App\Models;
 
 use App\Exceptions\ReglaNegocioException;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\DB;
 
 class Socio extends Model
 {
     use HasFactory;
+
+    /**
+     * Carpeta del disco privado "local" (storage/app/private/dni). Las imágenes del DNI
+     * no se exponen públicamente: se sirven por un controlador a usuarios autorizados.
+     */
+    public const CARPETA_DNI = 'dni';
 
     protected $table = 'socios';
 
@@ -98,6 +104,17 @@ class Socio extends Model
     public function getNombreCompletoAttribute(): string
     {
         return "{$this->apellido}, {$this->nombres}";
+    }
+
+    /**
+     * Ruta de la imagen del DNI ('frente' o 'dorso') dentro del disco privado "local",
+     * o null si el socio no la tiene cargada.
+     */
+    public function rutaImagenDni(string $lado): ?string
+    {
+        $archivo = $this->{"dni_{$lado}_imagen"};
+
+        return $archivo ? self::CARPETA_DNI.'/'.$archivo : null;
     }
 
     // ====================================

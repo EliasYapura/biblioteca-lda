@@ -13,9 +13,11 @@ class Prestamo extends Model
     use HasFactory;
 
     public const ESTADO_ACTIVO = 'activo';
+
     public const ESTADO_DEVUELTO = 'devuelto';
 
     public const TIPO_NORMAL = 'normal';
+
     public const TIPO_SALA = 'sala';
 
     protected $table = 'prestamos';

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class AuditoriaSancion extends Model
 {
     public const ACCION_APLICADA = 'aplicada';
+
     public const ACCION_LEVANTADA = 'levantada';
 
     protected $table = 'auditoria_sanciones';

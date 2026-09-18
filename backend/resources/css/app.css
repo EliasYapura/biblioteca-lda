@@ -6,3 +6,19 @@
     background-color: rgba(255, 255, 255, 0.1);
     border-radius: 0.375rem;
 }
+
+/* Informes: "Imprimir / Guardar como PDF" usa window.print() igual que el legacy
+   (la generación real de PDF está planificada para la Etapa 2). */
+@media print {
+    .sidebar,
+    .no-print,
+    .btn-toolbar,
+    .pagination {
+        display: none !important;
+    }
+
+    main {
+        width: 100% !important;
+        margin: 0 !important;
+    }
+}

@@ -9,7 +9,7 @@ use App\Support\DiasHabiles;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Prestamo>
+ * @extends Factory<Prestamo>
  */
 class PrestamoFactory extends Factory
 {

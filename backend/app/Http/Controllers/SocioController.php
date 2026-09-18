@@ -15,12 +15,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SocioController extends Controller
 {
-    /**
-     * Carpeta del disco privado "local" (storage/app/private/dni). Las imágenes
-     * del DNI no se exponen públicamente: se sirven por imagenDni() a usuarios autorizados.
-     */
-    private const CARPETA_DNI = 'dni';
-
     public function index(Request $request): View
     {
         $buscar = trim((string) $request->query('buscar'));
@@ -74,7 +68,7 @@ class SocioController extends Controller
                 $datos["dni_{$lado}_imagen"] = $this->guardarImagenDni($request->file("dni_{$lado}"), $datos['dni'], $lado);
 
                 if ($anterior) {
-                    Storage::disk('local')->delete(self::CARPETA_DNI.'/'.$anterior);
+                    Storage::disk('local')->delete(Socio::CARPETA_DNI.'/'.$anterior);
                 }
             }
         }
@@ -93,10 +87,9 @@ class SocioController extends Controller
 
     public function imagenDni(Socio $socio, string $lado): StreamedResponse
     {
-        $archivo = $socio->{"dni_{$lado}_imagen"};
-        $ruta = self::CARPETA_DNI.'/'.$archivo;
+        $ruta = $socio->rutaImagenDni($lado);
 
-        abort_unless($archivo && Storage::disk('local')->exists($ruta), 404);
+        abort_unless($ruta && Storage::disk('local')->exists($ruta), 404);
 
         return Storage::disk('local')->response($ruta);
     }
@@ -108,7 +101,7 @@ class SocioController extends Controller
     {
         $nombre = "{$dni}_dni_{$lado}_".now()->timestamp.'.'.strtolower($archivo->getClientOriginalExtension());
 
-        $archivo->storeAs(self::CARPETA_DNI, $nombre, 'local');
+        $archivo->storeAs(Socio::CARPETA_DNI, $nombre, 'local');
 
         return $nombre;
     }

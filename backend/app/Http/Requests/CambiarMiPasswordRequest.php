@@ -1,0 +1,36 @@
+<?php
+
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+/**
+ * Cambio de la propia contraseña desde el portal del socio (exige la contraseña actual).
+ */
+class CambiarMiPasswordRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user()->can('portal-socio');
+    }
+
+    public function rules(): array
+    {
+        return [
+            'password_actual' => ['required', 'string', 'current_password'],
+            'password' => ['required', 'string', 'min:6', 'confirmed', 'different:password_actual'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'password_actual.required' => 'Ingrese su contraseña actual.',
+            'password_actual.current_password' => 'La contraseña actual es incorrecta.',
+            'password.required' => 'Ingrese la nueva contraseña.',
+            'password.min' => 'La nueva contraseña debe tener al menos 6 caracteres.',
+            'password.confirmed' => 'Las contraseñas nuevas no coinciden.',
+            'password.different' => 'La nueva contraseña debe ser distinta de la actual.',
+        ];
+    }
+}

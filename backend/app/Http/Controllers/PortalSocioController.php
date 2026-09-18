@@ -2,9 +2,121 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\CambiarMiPasswordRequest;
+use App\Http\Requests\StoreReservaSocioRequest;
+use App\Models\Libro;
+use App\Models\Prestamo;
+use App\Models\Reserva;
+use App\Models\Socio;
+use App\Services\ReservaService;
+use App\Support\DiasHabiles;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
+/**
+ * Portal del socio (legacy: views/socio/*). Todas las consultas se limitan a la
+ * ficha vinculada al usuario autenticado: un socio nunca accede a datos de otro.
+ */
 class PortalSocioController extends Controller
 {
-    //
+    public function __construct(private ReservaService $reservas) {}
+
+    public function perfil(Request $request): View
+    {
+        return view('portal.perfil', ['socio' => $this->socio($request)]);
+    }
+
+    public function imagenDni(Request $request, string $lado): StreamedResponse
+    {
+        $ruta = $this->socio($request)->rutaImagenDni($lado);
+
+        abort_unless($ruta && Storage::disk('local')->exists($ruta), 404);
+
+        return Storage::disk('local')->response($ruta);
+    }
+
+    public function editPassword(): View
+    {
+        return view('portal.password');
+    }
+
+    public function updatePassword(CambiarMiPasswordRequest $request): RedirectResponse
+    {
+        $request->user()->forceFill(['password_hash' => Hash::make($request->validated('password'))])->save();
+
+        return redirect()->route('portal.perfil')->with('success', 'Su contraseña fue actualizada correctamente.');
+    }
+
+    public function prestamos(Request $request): View
+    {
+        $socio = $this->socio($request);
+
+        return view('portal.prestamos', [
+            'socio' => $socio,
+            'activos' => $socio->prestamos()->activos()->with('ejemplar.libro')->orderBy('fecha_vencimiento')->get(),
+            'historial' => $socio->prestamos()->where('estado', Prestamo::ESTADO_DEVUELTO)
+                ->with('ejemplar.libro')->orderByDesc('fecha_devolucion')->limit(50)->get(),
+        ]);
+    }
+
+    public function reservas(Request $request): View
+    {
+        $socio = $this->socio($request);
+        $base = fn (string $estado) => $socio->reservas()->where('estado', $estado)->with('ejemplar.libro');
+
+        return view('portal.reservas', [
+            'socio' => $socio,
+            'pendientes' => $base(Reserva::ESTADO_PENDIENTE)->orderBy('fecha_inicio')->get(),
+            'ejecutadas' => $base(Reserva::ESTADO_EJECUTADA)->orderByDesc('fecha_retiro')->limit(30)->get(),
+            'canceladas' => $base(Reserva::ESTADO_CANCELADA)->orderByDesc('fecha_cancelacion')->limit(30)->get(),
+        ]);
+    }
+
+    public function createReserva(Request $request): View
+    {
+        return view('portal.nueva-reserva', [
+            'socio' => $this->socio($request),
+            'libros' => Libro::activos()
+                ->whereHas('ejemplares', fn ($q) => $q->disponibles())
+                ->orderBy('titulo')
+                ->get(['id_libro', 'titulo', 'autor', 'isbn']),
+        ]);
+    }
+
+    public function storeReserva(StoreReservaSocioRequest $request): RedirectResponse
+    {
+        $datos = $request->validated();
+        $inicio = Carbon::parse($datos['fecha_inicio']);
+
+        // Igual que el legacy: la reserva dura 7 días hábiles desde la fecha de retiro.
+        $this->reservas->crear(
+            $this->socio($request)->id_socio,
+            $datos['id_ejemplar'],
+            $inicio,
+            DiasHabiles::calcularFechaVencimiento($inicio)->startOfDay(),
+        );
+
+        return redirect()->route('portal.reservas.index')
+            ->with('success', 'Reserva registrada. Recuerde retirar el libro en la fecha de inicio seleccionada.');
+    }
+
+    public function ejemplaresDisponibles(Libro $libro): JsonResponse
+    {
+        return response()->json(
+            $libro->ejemplares()->disponibles()
+                ->orderBy('codigo_ejemplar')
+                ->get(['id_ejemplar', 'codigo_ejemplar', 'estado'])
+        );
+    }
+
+    private function socio(Request $request): Socio
+    {
+        return $request->user()->socio()->firstOrFail();
+    }
 }
