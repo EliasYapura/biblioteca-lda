@@ -3,12 +3,15 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Ejemplar extends Model
 {
+    use HasFactory;
+
     public const ESTADO_DISPONIBLE = 'disponible';
     public const ESTADO_PRESTADO = 'prestado';
     public const ESTADO_RESERVADO = 'reservado';

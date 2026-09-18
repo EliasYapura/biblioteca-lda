@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
@@ -12,6 +13,8 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
  */
 class Usuario extends Authenticatable
 {
+    use HasFactory;
+
     public const ROL_ADMINISTRADOR = 'administrador';
     public const ROL_OPERADOR = 'operador';
     public const ROL_SOCIO = 'socio';
@@ -37,8 +40,9 @@ class Usuario extends Authenticatable
 
     protected function casts(): array
     {
+        // Sin cast "hashed": rechaza los hashes del legacy (bcrypt con otro costo).
+        // El hash se genera explícitamente con Hash::make() al crear o cambiar la contraseña.
         return [
-            'password_hash' => 'hashed',
             'activo' => 'boolean',
             'fecha_creacion' => 'datetime',
         ];

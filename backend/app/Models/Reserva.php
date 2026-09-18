@@ -3,12 +3,15 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Reserva extends Model
 {
+    use HasFactory;
+
     public const ESTADO_PENDIENTE = 'pendiente';
     public const ESTADO_EJECUTADA = 'ejecutada';
     public const ESTADO_CANCELADA = 'cancelada';
