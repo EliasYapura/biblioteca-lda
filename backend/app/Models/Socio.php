@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Exceptions\ReglaNegocioException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -96,5 +98,82 @@ class Socio extends Model
     public function getNombreCompletoAttribute(): string
     {
         return "{$this->apellido}, {$this->nombres}";
+    }
+
+    // ====================================
+    // REGLAS DE NEGOCIO
+    // ====================================
+
+    public function cantidadPrestamosActivos(): int
+    {
+        return $this->prestamos()->activos()->count();
+    }
+
+    public function tienePrestamosActivos(): bool
+    {
+        return $this->prestamos()->activos()->exists();
+    }
+
+    public function tienePrestamosVencidos(): bool
+    {
+        return $this->prestamos()->vencidos()->exists();
+    }
+
+    /**
+     * Baja lógica con registro en auditoria_bajas.
+     * No se permite si el socio tiene préstamos activos.
+     */
+    public function darDeBaja(int $idUsuario, string $motivo): void
+    {
+        if ($this->tienePrestamosActivos()) {
+            throw ReglaNegocioException::con('No se puede dar de baja al socio porque tiene préstamos activos.');
+        }
+
+        DB::transaction(function () use ($idUsuario, $motivo) {
+            $this->forceFill(['activo' => false])->save();
+
+            AuditoriaBaja::create([
+                'tabla_afectada' => 'socios',
+                'id_registro' => $this->id_socio,
+                'id_usuario' => $idUsuario,
+                'motivo' => $motivo,
+            ]);
+        });
+    }
+
+    /**
+     * Sanción indefinida por devolución fuera de término (automática, igual que el legacy).
+     * Se registra en auditoria_sanciones para poder rastrear el historial.
+     */
+    public function sancionar(int $idUsuario, string $motivo): void
+    {
+        $this->forceFill(['sancionado' => true])->save();
+
+        $this->registrarSancion(AuditoriaSancion::ACCION_APLICADA, $idUsuario, $motivo);
+    }
+
+    /**
+     * Funcionalidad nueva de la Etapa 1: levantar manualmente la sanción.
+     */
+    public function quitarSancion(int $idUsuario, string $motivo): void
+    {
+        if (! $this->sancionado) {
+            throw ReglaNegocioException::con('El socio no se encuentra sancionado.');
+        }
+
+        DB::transaction(function () use ($idUsuario, $motivo) {
+            $this->forceFill(['sancionado' => false])->save();
+
+            $this->registrarSancion(AuditoriaSancion::ACCION_LEVANTADA, $idUsuario, $motivo);
+        });
+    }
+
+    private function registrarSancion(string $accion, int $idUsuario, string $motivo): void
+    {
+        $this->auditoriaSanciones()->create([
+            'id_usuario' => $idUsuario,
+            'accion' => $accion,
+            'motivo' => $motivo,
+        ]);
     }
 }

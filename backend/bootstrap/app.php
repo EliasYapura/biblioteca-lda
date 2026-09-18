@@ -1,5 +1,6 @@
 <?php
 
+use App\Exceptions\ReglaNegocioException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -17,6 +18,15 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo(fn () => route('dashboard'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Violaciones de reglas de negocio: se vuelve al formulario con los motivos.
+        $exceptions->render(function (ReglaNegocioException $e, Request $request) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $e->getMessage(), 'errores' => $e->errores()], 422);
+            }
+
+            return back()->withInput()->withErrors(['regla' => $e->errores()]);
+        });
+
         // Igual que verificarRol() del legacy: sin permiso se vuelve al inicio con un aviso.
         $exceptions->render(function (AccessDeniedHttpException $e, Request $request) {
             if ($request->expectsJson() || ! $request->user()) {
