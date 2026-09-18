@@ -1,59 +1,115 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Biblioteca UNPA-UACO — Backend Laravel (Etapa 1)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Migración a **Laravel 12** del Sistema de Gestión de Biblioteca desarrollado en Laboratorio de
+Programación. Frontend íntegramente en **Blade + Bootstrap 5.3**, autenticación por sesión y
+autorización por rol con **Gates**.
 
-## About Laravel
+## Requisitos
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+| Herramienta | Versión probada |
+|---|---|
+| PHP | 8.2 (extensiones `pdo_mysql`, `mbstring`, `fileinfo`; `pdo_sqlite` para los tests) |
+| Composer | 2.x |
+| Node.js / npm | 20+ / 10+ |
+| MySQL / MariaDB | MariaDB 10.4 (XAMPP) |
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Instalación
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+```bash
+cd backend
+composer install
+npm install
+cp .env.example .env
+php artisan key:generate
+```
 
-## Learning Laravel
+Crear la base de datos vacía (por ejemplo desde phpMyAdmin o la consola de MySQL):
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+```sql
+CREATE DATABASE biblioteca_laravel CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+> Es una base **distinta** de `biblioteca_final` (la del sistema original), así ambos sistemas
+> conviven sin interferir.
 
-## Laravel Sponsors
+## Configuración (`.env`)
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+| Variable | Valor por defecto | Descripción |
+|---|---|---|
+| `DB_DATABASE` | `biblioteca_laravel` | Base de datos del backend nuevo |
+| `DB_USERNAME` / `DB_PASSWORD` | `root` / *(vacío)* | Credenciales locales (no se versionan) |
+| `APP_LOCALE` | `es` | Idioma de la aplicación |
+| `APP_TIMEZONE` | `America/Argentina/Buenos_Aires` | Necesaria para el vencimiento de las 18:00 |
+| `SEED_DEMO_PASSWORD` | *(vacío)* | Contraseña de los usuarios demo; vacía = se genera al azar |
 
-### Premium Partners
+El archivo `.env` está en `.gitignore`: **nunca** se commitea. Solo se versiona `.env.example`
+sin valores reales.
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+## Base de datos y datos de demostración
 
-## Contributing
+```bash
+php artisan migrate --seed
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+El seeder crea datos **ficticios** (socios, libros con ejemplares, préstamos activos/vencidos/devueltos,
+reservas) y los usuarios `admin`, `operador`, `valeria.acosta`, `ramiro.dominguez` y `lorena.ibanez`
+(esta última sancionada, para probar el levantamiento de sanciones). Si `SEED_DEMO_PASSWORD` está
+vacía, la contraseña generada se muestra **una sola vez** en la consola.
 
-## Code of Conduct
+Para empezar de cero: `php artisan migrate:fresh --seed`.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Ejecución
 
-## Security Vulnerabilities
+En dos terminales:
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```bash
+php artisan serve        # http://127.0.0.1:8000
+npm run dev              # assets con recarga en caliente
+```
 
-## License
+O bien compilar los assets una vez (`npm run build`) y usar solo `php artisan serve`.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+El sistema original (`../legacy/`) sigue funcionando en paralelo vía Apache/XAMPP, con su propia
+base `biblioteca_final`.
+
+## Tests
+
+```bash
+php artisan test
+```
+
+Los tests usan SQLite en memoria (ver `phpunit.xml`), no tocan la base MySQL. Cubren, entre otros:
+
+- Límite de 3 préstamos simultáneos por socio.
+- Cálculo de 7 días hábiles (no corridos) con vencimiento a las 18:00.
+- Una única renovación por préstamo, y solo antes del vencimiento.
+- No se puede dar de baja un socio con préstamos activos.
+- Levantar una sanción registra la auditoría.
+- Autorización por rol, reservas (un ejemplar por libro, conversión en préstamo), informes y portal del socio.
+
+## Estructura relevante
+
+```
+app/
+├── Exceptions/ReglaNegocioException.php   # violaciones de reglas → alerta en el formulario
+├── Http/Controllers/                       # un controlador por entidad, delgados
+├── Http/Requests/                          # Form Requests con mensajes en español
+├── Models/                                 # Eloquent: relaciones, scopes y reglas de cada entidad
+├── Services/                               # PrestamoService y ReservaService (transacciones + lockForUpdate)
+└── Support/DiasHabiles.php                 # migración de utils/fecha_helper.php
+resources/views/                            # Blade: layouts, partials y una carpeta por módulo
+resources/js/circulacion.js                 # búsqueda dinámica de socio/libro/ejemplar
+routes/web.php                              # rutas RESTful agrupadas por permiso
+tests/                                      # Feature + Unit
+```
+
+## Roles
+
+| Rol | Acceso |
+|---|---|
+| Administrador | Todo, incluida la gestión de usuarios |
+| Operador | Socios, libros, préstamos, reservas, informes y sanciones |
+| Socio | Su perfil, sus préstamos y reservas; puede reservar |
+
+Las decisiones de diseño y la tabla de seguimiento de la migración están en
+[`../docs/decisiones.md`](../docs/decisiones.md).
