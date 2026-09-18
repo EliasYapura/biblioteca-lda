@@ -2,65 +2,52 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Ejemplar;
+use App\Http\Requests\DarDeBajaRequest;
 use App\Http\Requests\StoreEjemplarRequest;
 use App\Http\Requests\UpdateEjemplarRequest;
+use App\Models\Ejemplar;
+use App\Models\Libro;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 
+/**
+ * Gestión de ejemplares de un libro (legacy: libros/ejemplares.php y procesar_ejemplar.php).
+ */
 class EjemplarController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+    public function index(Libro $libro): View
     {
-        //
+        return view('ejemplares.index', [
+            'libro' => $libro,
+            'ejemplares' => $libro->ejemplares()->activos()->orderBy('codigo_ejemplar')->get(),
+            'estadisticas' => $libro->estadisticasEjemplares(),
+        ]);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
+    public function store(StoreEjemplarRequest $request, Libro $libro): RedirectResponse
     {
-        //
+        DB::transaction(function () use ($request, $libro) {
+            $libro->ejemplares()->create($request->validated());
+            $libro->sincronizarCantidad();
+        });
+
+        return redirect()->route('libros.ejemplares.index', $libro)->with('success', 'Ejemplar creado exitosamente.');
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(StoreEjemplarRequest $request)
+    public function update(UpdateEjemplarRequest $request, Ejemplar $ejemplar): RedirectResponse
     {
-        //
+        $ejemplar->update($request->validated());
+
+        return redirect()->route('libros.ejemplares.index', $ejemplar->id_libro)
+            ->with('success', 'Ejemplar actualizado exitosamente.');
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(Ejemplar $ejemplar)
+    public function destroy(DarDeBajaRequest $request, Ejemplar $ejemplar): RedirectResponse
     {
-        //
-    }
+        $ejemplar->darDeBaja($request->user()->id_usuario, $request->validated('motivo'));
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Ejemplar $ejemplar)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(UpdateEjemplarRequest $request, Ejemplar $ejemplar)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Ejemplar $ejemplar)
-    {
-        //
+        return redirect()->route('libros.ejemplares.index', $ejemplar->id_libro)
+            ->with('success', 'Ejemplar dado de baja exitosamente.');
     }
 }

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Exceptions\ReglaNegocioException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -69,5 +71,56 @@ class Ejemplar extends Model
     public function scopeDisponibles(Builder $query): Builder
     {
         return $query->where('activo', true)->where('estado', self::ESTADO_DISPONIBLE);
+    }
+
+    // ====================================
+    // REGLAS DE NEGOCIO
+    // ====================================
+
+    public function estaPrestado(): bool
+    {
+        return $this->prestamos()->activos()->exists();
+    }
+
+    public function estaReservado(): bool
+    {
+        return $this->reservas()->pendientes()->exists();
+    }
+
+    /**
+     * Clase de badge Bootstrap según el estado (mismos colores que el legacy).
+     */
+    public function getBadgeEstadoAttribute(): string
+    {
+        return match ($this->estado) {
+            self::ESTADO_DISPONIBLE => 'bg-success',
+            self::ESTADO_PRESTADO => 'bg-warning text-dark',
+            self::ESTADO_RESERVADO => 'bg-info',
+            self::ESTADO_EN_SALA => 'bg-secondary',
+            default => 'bg-danger',
+        };
+    }
+
+    /**
+     * Baja lógica (activo = 0, estado = baja) con auditoría y actualización del stock del libro.
+     */
+    public function darDeBaja(int $idUsuario, string $motivo): void
+    {
+        if ($this->estaPrestado() || $this->estaReservado()) {
+            throw ReglaNegocioException::con('No se puede dar de baja el ejemplar porque está prestado o reservado.');
+        }
+
+        DB::transaction(function () use ($idUsuario, $motivo) {
+            $this->forceFill(['activo' => false, 'estado' => self::ESTADO_BAJA])->save();
+
+            AuditoriaBaja::create([
+                'tabla_afectada' => 'ejemplares',
+                'id_registro' => $this->id_ejemplar,
+                'id_usuario' => $idUsuario,
+                'motivo' => $motivo,
+            ]);
+
+            $this->libro->sincronizarCantidad();
+        });
     }
 }

@@ -2,65 +2,77 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Libro;
+use App\Http\Requests\DarDeBajaRequest;
 use App\Http\Requests\StoreLibroRequest;
 use App\Http\Requests\UpdateLibroRequest;
+use App\Models\Libro;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class LibroController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+    public function index(Request $request): View
     {
-        //
+        $buscar = trim((string) $request->query('buscar'));
+
+        $libros = Libro::activos()
+            ->buscar($buscar)
+            ->conDisponibles()
+            ->orderBy('titulo')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('libros.index', compact('libros', 'buscar'));
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
+    public function create(): View
     {
-        //
+        return view('libros.create', ['libro' => new Libro]);
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(StoreLibroRequest $request)
+    public function store(StoreLibroRequest $request): RedirectResponse
     {
-        //
+        $datos = $request->validated();
+        $cantidad = (int) $datos['cantidad_ejemplares'];
+        unset($datos['cantidad_ejemplares']);
+
+        [$libro, $esNuevo] = Libro::registrarIngreso($datos, $cantidad);
+
+        $mensaje = $esNuevo
+            ? 'Libro creado exitosamente junto con sus ejemplares.'
+            : "El ISBN ya existía: se agregaron {$cantidad} ejemplar(es) a \"{$libro->titulo}\".";
+
+        return redirect()->route('libros.index')->with('success', $mensaje);
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(Libro $libro)
+    public function show(Libro $libro): View
     {
-        //
+        $libro->load(['ejemplares' => fn ($q) => $q->disponibles()->orderBy('codigo_ejemplar')]);
+
+        return view('libros.show', [
+            'libro' => $libro,
+            'estadisticas' => $libro->estadisticasEjemplares(),
+        ]);
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Libro $libro)
+    public function edit(Libro $libro): View
     {
-        //
+        return view('libros.edit', compact('libro'));
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(UpdateLibroRequest $request, Libro $libro)
+    public function update(UpdateLibroRequest $request, Libro $libro): RedirectResponse
     {
-        //
+        $libro->update($request->validated());
+        $libro->sincronizarCantidad();
+
+        return redirect()->route('libros.index')->with('success', 'Libro actualizado exitosamente.');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Libro $libro)
+    public function destroy(DarDeBajaRequest $request, Libro $libro): RedirectResponse
     {
-        //
+        $libro->darDeBaja($request->user()->id_usuario, $request->validated('motivo'));
+
+        return redirect()->route('libros.index')->with('success', 'Libro dado de baja exitosamente.');
     }
 }
