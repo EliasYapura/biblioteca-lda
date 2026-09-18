@@ -6,8 +6,8 @@ use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 /**
- * Carga datos ficticios de demostración (los datos reales del sistema
- * original no se versionan).
+ * Carga datos ficticios de demostración. Los datos del sistema original
+ * (incluido el dump de docs/legacy_schema.sql) no se importan.
  */
 class DatabaseSeeder extends Seeder
 {
@@ -18,7 +18,6 @@ class DatabaseSeeder extends Seeder
         $this->call([
             SocioSeeder::class,
             LibroSeeder::class,
-            EjemplarSeeder::class,
             UsuarioSeeder::class,
             PrestamoSeeder::class,
             ReservaSeeder::class,

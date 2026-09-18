@@ -82,6 +82,13 @@ return [
 
     'fallback_locale' => env('APP_FALLBACK_LOCALE', 'es'),
 
+    /*
+    | Contraseña de los usuarios de demostración creados por UsuarioSeeder.
+    | Si queda vacía, el seeder genera una al azar y la muestra en consola.
+    */
+
+    'seed_demo_password' => env('SEED_DEMO_PASSWORD'),
+
     'faker_locale' => env('APP_FAKER_LOCALE', 'es_AR'),
 
     /*
