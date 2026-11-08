@@ -148,10 +148,15 @@ class _Contenido extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        for (final item in resumen.novedades.take(3))
+        if (resumen.novedades.isEmpty)
+          Text(
+            'No ingresaron libros nuevos en los últimos días.',
+            style: tema.textTheme.muted,
+          ),
+        for (final libro in resumen.novedades.take(3))
           TarjetaLibro(
-            item: item,
-            onTap: () => context.push(Rutas.detalleLibro(item.libro.idLibro)),
+            libro: libro,
+            onTap: () => context.push(Rutas.detalleLibro(libro.idLibro)),
           ),
       ],
     );

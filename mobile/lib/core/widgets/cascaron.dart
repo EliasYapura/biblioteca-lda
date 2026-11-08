@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../../funcionalidades/acceso/estado/sesion_estado.dart';
 import '../notificaciones/avisos_estado.dart';
 
 /// Marco de la aplicación: la barra de navegación inferior y el contenido de la sección
@@ -29,9 +30,15 @@ class Cascaron extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(sincronizadorAvisosProvider);
-
     final colores = ShadTheme.of(context).colorScheme;
+
+    // Un visitante sólo puede usar el catálogo: la barra le ofrecería secciones que
+    // lo mandarían al ingreso. En su lugar, el catálogo muestra el botón "Ingresar".
+    if (ref.watch(sesionProvider) == null) {
+      return Scaffold(backgroundColor: colores.background, body: navegacion);
+    }
+
+    ref.watch(sincronizadorAvisosProvider);
 
     return Scaffold(
       backgroundColor: colores.background,

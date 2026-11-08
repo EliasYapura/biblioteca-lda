@@ -31,10 +31,30 @@ class Rutas {
   static const String perfil = '/perfil';
   static const String carnet = '/carnet';
 
-  /// Rutas a las que se puede entrar sin sesión.
-  static const Set<String> publicas = {ingreso, registro};
+  /// Pantallas de acceso: con sesión abierta no tienen sentido.
+  static const Set<String> deAcceso = {ingreso, registro};
 
   static String detalleLibro(int idLibro) => '$catalogo/libro/$idLibro';
+
+  /// Rutas a las que se puede entrar sin sesión: el acceso y el catálogo con el
+  /// detalle de cada libro.
+  static bool esPublica(String ubicacion) =>
+      deAcceso.contains(ubicacion) ||
+      ubicacion == catalogo ||
+      ubicacion.startsWith('$catalogo/');
+
+  /// Ingreso que, al completarse, vuelve a [destino] en lugar de ir al inicio.
+  static String ingresoVolviendoA(String destino) =>
+      Uri(path: ingreso, queryParameters: {'volver': destino}).toString();
+
+  /// [destino] si es una ruta interna de la aplicación; si no, `null`.
+  ///
+  /// Una dirección que empieza con `//` o con un esquema apuntaría fuera de la
+  /// aplicación: no se sigue.
+  static String? destinoInterno(String? destino) =>
+      destino != null && destino.startsWith('/') && !destino.startsWith('//')
+      ? destino
+      : null;
 }
 
 /// Envuelve una pantalla en una transición de eje compartido horizontal.
@@ -58,9 +78,13 @@ CustomTransitionPage<void> _conEjeCompartido(
 
 /// Configuración de navegación, con la guarda de sesión.
 ///
-/// Sin sesión activa, cualquier ruta privada redirige al ingreso; con sesión activa, el
-/// ingreso y el registro redirigen al panel de inicio. La guarda es lo único que decide
-/// el acceso a las pantallas, para que no haya que repetir la verificación en cada una.
+/// - Sin sesión, el catálogo y el detalle de los libros se ven igual; el inicio lleva
+///   al catálogo, y el resto de las rutas privadas, al ingreso.
+/// - Con sesión, el ingreso y el registro llevan al panel de inicio, o a la ruta desde
+///   la que se fue a ingresar.
+///
+/// La guarda es lo único que decide el acceso a las pantallas, para que no haya que
+/// repetir la verificación en cada una.
 final routerProvider = Provider<GoRouter>((ref) {
   // Puente entre Riverpod y go_router: el router se reevalúa cuando cambia la sesión.
   final notificador = ValueNotifier<Sesion?>(ref.read(sesionProvider));
@@ -75,10 +99,19 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: notificador,
     redirect: (context, state) {
       final haySesion = ref.read(sesionProvider) != null;
-      final esPublica = Rutas.publicas.contains(state.matchedLocation);
+      final ubicacion = state.matchedLocation;
 
-      if (!haySesion && !esPublica) return Rutas.ingreso;
-      if (haySesion && esPublica) return Rutas.inicio;
+      if (!haySesion) {
+        if (Rutas.esPublica(ubicacion)) return null;
+
+        // Un visitante empieza por el catálogo, que es lo que puede usar.
+        return ubicacion == Rutas.inicio ? Rutas.catalogo : Rutas.ingreso;
+      }
+
+      if (Rutas.deAcceso.contains(ubicacion)) {
+        return Rutas.destinoInterno(state.uri.queryParameters['volver']) ??
+            Rutas.inicio;
+      }
 
       return null;
     },

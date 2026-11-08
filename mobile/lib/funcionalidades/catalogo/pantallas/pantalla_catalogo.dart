@@ -8,24 +8,32 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import '../../../core/router/rutas.dart';
 import '../../../core/widgets/esqueletos.dart';
 import '../../../core/widgets/pagina.dart';
+import '../../../datos/modelos/libro.dart';
 import '../../../datos/repositorios/catalogo_repositorio.dart';
+import '../../../datos/repositorios/excepciones.dart';
+import '../../acceso/estado/sesion_estado.dart';
 import '../estado/catalogo_estado.dart';
 import '../widgets/tarjeta_libro.dart';
 
-/// Catálogo con búsqueda y filtros (RF-03, RF-04, CU-03).
+/// Catálogo con búsqueda, filtros, orden y paginado (RF-03, RF-04, RF-06, CU-03).
 ///
-/// La búsqueda y el filtrado se resuelven en la capa de datos, no en la pantalla: acá
-/// sólo se actualizan los filtros y se dibuja lo que el repositorio devuelve. Cuando en
-/// la Etapa 3 la búsqueda la haga el servidor, esta pantalla no cambia.
+/// Se puede usar sin sesión. La búsqueda, el filtrado, el orden y el paginado se
+/// resuelven en la capa de datos —en el servidor, cuando la aplicación usa la API—: acá
+/// sólo se actualizan los filtros y se dibuja lo que llega.
 class PantallaCatalogo extends ConsumerStatefulWidget {
   const PantallaCatalogo({super.key});
+
+  /// Distancia al final de la lista a partir de la cual se pide la página siguiente.
+  static const double margenParaCargarMas = 600;
 
   @override
   ConsumerState<PantallaCatalogo> createState() => _PantallaCatalogoState();
 }
 
 class _PantallaCatalogoState extends ConsumerState<PantallaCatalogo> {
-  final _controlador = TextEditingController();
+  late final _controlador = TextEditingController(
+    text: ref.read(filtrosProvider).texto,
+  );
   Timer? _debounce;
 
   @override
@@ -35,12 +43,12 @@ class _PantallaCatalogoState extends ConsumerState<PantallaCatalogo> {
     super.dispose();
   }
 
-  /// Espera a que el socio deje de tipear antes de buscar, para no lanzar una consulta
-  /// por cada tecla.
+  /// Espera a que se deje de tipear antes de buscar, para no lanzar una consulta por
+  /// cada tecla.
   void _alEscribir(String texto) {
     _debounce?.cancel();
     _debounce = Timer(
-      const Duration(milliseconds: 300),
+      const Duration(milliseconds: 350),
       () => ref.read(filtrosProvider.notifier).buscar(texto),
     );
   }
@@ -53,79 +61,246 @@ class _PantallaCatalogoState extends ConsumerState<PantallaCatalogo> {
     setState(() {});
   }
 
+  bool _alDesplazar(ScrollNotification aviso) {
+    if (aviso.metrics.axis == Axis.vertical &&
+        aviso.metrics.extentAfter < PantallaCatalogo.margenParaCargarMas) {
+      ref.read(catalogoProvider.notifier).cargarMas();
+    }
+
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final filtros = ref.watch(filtrosProvider);
     final resultados = ref.watch(catalogoProvider);
+    final haySesion = ref.watch(sesionProvider) != null;
 
-    return Pagina(
-      titulo: 'Catálogo',
-      subtitulo: 'Buscá por título, autor o ISBN',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ShadInput(
-            controller: _controlador,
-            placeholder: const Text('Buscar en el catálogo'),
-            leading: const Icon(LucideIcons.search, size: 16),
-            trailing: _controlador.text.isEmpty
-                ? null
-                : ShadIconButton.ghost(
-                    icon: const Icon(LucideIcons.x, size: 14),
-                    width: 22,
-                    height: 22,
-                    padding: EdgeInsets.zero,
-                    onPressed: () {
-                      _controlador.clear();
-                      ref.read(filtrosProvider.notifier).buscar('');
-                      setState(() {});
-                    },
-                  ),
-            onChanged: (texto) {
-              _alEscribir(texto);
-              setState(() {});
-            },
-          ),
-          const SizedBox(height: 12),
-          _Filtros(filtros: filtros, onLimpiar: _limpiarTodo),
-          const SizedBox(height: 16),
-
-          switch (resultados) {
-            AsyncData(:final value) when value.isEmpty => EstadoVacio(
-              icono: LucideIcons.search,
-              titulo: 'Sin resultados',
-              detalle: filtros.estaVacio
-                  ? 'El catálogo está vacío.'
-                  : 'Probá con otro término o quitá algún filtro.',
+    return NotificationListener<ScrollNotification>(
+      onNotification: _alDesplazar,
+      child: Pagina(
+        titulo: 'Catálogo',
+        subtitulo: 'Buscá por título, autor o ISBN',
+        acciones: [
+          if (!haySesion)
+            ShadButton(
+              size: ShadButtonSize.sm,
+              leading: const Icon(LucideIcons.logIn, size: 15),
+              onPressed: () => context.go(Rutas.ingreso),
+              child: const Text('Ingresar'),
             ),
-            AsyncData(:final value) => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    '${value.length} '
-                    'libro${value.length == 1 ? '' : 's'}',
-                    style: ShadTheme.of(context).textTheme.muted,
-                  ),
-                ),
-                for (final item in value)
-                  TarjetaLibro(
-                    item: item,
-                    onTap: () =>
-                        context.push(Rutas.detalleLibro(item.libro.idLibro)),
-                  ),
-              ],
-            ),
-            AsyncError(:final error) => ShadAlert.destructive(
-              icon: const Icon(LucideIcons.circleAlert),
-              title: const Text('No pudimos cargar el catálogo'),
-              description: Text('$error'),
-            ),
-            _ => const EsqueletoListaLibros(),
-          },
         ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ShadInput(
+              controller: _controlador,
+              placeholder: const Text('Buscar en el catálogo'),
+              leading: const Icon(LucideIcons.search, size: 16),
+              trailing: _controlador.text.isEmpty
+                  ? null
+                  : ShadIconButton.ghost(
+                      icon: const Icon(LucideIcons.x, size: 14),
+                      width: 22,
+                      height: 22,
+                      padding: EdgeInsets.zero,
+                      onPressed: () {
+                        _controlador.clear();
+                        ref.read(filtrosProvider.notifier).buscar('');
+                        setState(() {});
+                      },
+                    ),
+              onChanged: (texto) {
+                _alEscribir(texto);
+                setState(() {});
+              },
+            ),
+            const SizedBox(height: 12),
+            _Filtros(filtros: filtros, onLimpiar: _limpiarTodo),
+            const SizedBox(height: 16),
+
+            switch (resultados) {
+              AsyncData(:final value) when value.libros.isEmpty => EstadoVacio(
+                icono: LucideIcons.search,
+                titulo: 'Sin resultados',
+                detalle: filtros.estaVacio
+                    ? 'El catálogo está vacío.'
+                    : 'Probá con otro término o quitá algún filtro.',
+              ),
+              AsyncData(:final value) => _Resultados(
+                estado: value,
+                filtros: filtros,
+              ),
+              AsyncError(:final error) => _ErrorConReintento(
+                titulo: 'No pudimos cargar el catálogo',
+                error: error,
+                onReintentar: () => ref.invalidate(catalogoProvider),
+              ),
+              _ => const EsqueletoListaLibros(),
+            },
+          ],
+        ),
       ),
+    );
+  }
+}
+
+/// Lista de libros cargados, en una o más columnas según el ancho disponible.
+class _Resultados extends ConsumerWidget {
+  const _Resultados({required this.estado, required this.filtros});
+
+  final EstadoCatalogo estado;
+  final FiltrosCatalogo filtros;
+
+  /// Ancho a partir del cual las tarjetas se reparten en columnas, como en una tableta
+  /// o un teléfono apaisado.
+  static const double anchoPorColumna = 360;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tema = ShadTheme.of(context);
+
+    return LayoutBuilder(
+      builder: (context, restricciones) {
+        final columnas = (restricciones.maxWidth / anchoPorColumna)
+            .floor()
+            .clamp(1, 3);
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                _resumen(estado, filtros),
+                style: tema.textTheme.muted,
+              ),
+            ),
+            for (var i = 0; i < estado.libros.length; i += columnas)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var c = 0; c < columnas; c++) ...[
+                    if (c > 0) const SizedBox(width: 10),
+                    Expanded(
+                      child: i + c < estado.libros.length
+                          ? _tarjeta(context, estado.libros[i + c])
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ],
+              ),
+            _PieDeLista(estado: estado),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _tarjeta(BuildContext context, Libro libro) => TarjetaLibro(
+    libro: libro,
+    circulacion: estado.circulacion[libro.idLibro],
+    onTap: () => context.push(Rutas.detalleLibro(libro.idLibro)),
+  );
+
+  static String _resumen(EstadoCatalogo estado, FiltrosCatalogo filtros) {
+    final cantidad =
+        '${estado.total} libro${estado.total == 1 ? '' : 's'}';
+
+    return filtros.soloNovedades
+        ? '$cantidad ingresados en los últimos ${estado.diasNovedad} días'
+        : cantidad;
+  }
+}
+
+/// Final de la lista: la carga de la página siguiente, su error o el aviso de que no
+/// hay más. El botón existe además de la carga automática al desplazarse, para quien
+/// navega con lector de pantalla o cuando la primera página no llena la pantalla.
+class _PieDeLista extends ConsumerWidget {
+  const _PieDeLista({required this.estado});
+
+  final EstadoCatalogo estado;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tema = ShadTheme.of(context);
+    final notificador = ref.read(catalogoProvider.notifier);
+
+    if (estado.cargandoMas) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 16),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (estado.errorAlCargarMas case final error?) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: _ErrorConReintento(
+          titulo: 'No pudimos cargar más libros',
+          error: error,
+          onReintentar: notificador.cargarMas,
+        ),
+      );
+    }
+
+    if (estado.hayMas) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: ShadButton.outline(
+          onPressed: notificador.cargarMas,
+          child: const Text('Cargar más libros'),
+        ),
+      );
+    }
+
+    if (estado.pagina > 1) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Text(
+          'No hay más resultados.',
+          style: tema.textTheme.muted,
+          textAlign: TextAlign.center,
+        ),
+      );
+    }
+
+    return const SizedBox.shrink();
+  }
+}
+
+/// Error con la acción de volver a intentar. La falta de conexión se distingue del
+/// resto porque es lo único que el usuario puede resolver por su cuenta.
+class _ErrorConReintento extends StatelessWidget {
+  const _ErrorConReintento({
+    required this.titulo,
+    required this.error,
+    required this.onReintentar,
+  });
+
+  final String titulo;
+  final Object error;
+  final VoidCallback onReintentar;
+
+  @override
+  Widget build(BuildContext context) {
+    final sinConexion = error is SinConexionExcepcion;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ShadAlert.destructive(
+          icon: Icon(sinConexion ? LucideIcons.wifiOff : LucideIcons.circleAlert),
+          title: Text(sinConexion ? 'Sin conexión' : titulo),
+          description: Text(mensajeDeError(error)),
+        ),
+        const SizedBox(height: 10),
+        ShadButton.outline(
+          leading: const Icon(LucideIcons.refreshCw, size: 15),
+          onPressed: onReintentar,
+          child: const Text('Reintentar'),
+        ),
+      ],
     );
   }
 }
@@ -140,7 +315,7 @@ class _Filtros extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final disciplinas = ref.watch(disciplinasProvider).value ?? const [];
     final editoriales = ref.watch(editorialesProvider).value ?? const [];
-    final tema = ShadTheme.of(context);
+    final notificador = ref.read(filtrosProvider.notifier);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -158,11 +333,9 @@ class _Filtros extends ConsumerWidget {
                 ],
                 selectedOptionBuilder: (context, value) =>
                     Text(value.isEmpty ? 'Disciplina' : value),
-                onChanged: (valor) => ref
-                    .read(filtrosProvider.notifier)
-                    .porDisciplina(
-                      valor == null || valor.isEmpty ? null : valor,
-                    ),
+                onChanged: (valor) => notificador.porDisciplina(
+                  valor == null || valor.isEmpty ? null : valor,
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -177,29 +350,52 @@ class _Filtros extends ConsumerWidget {
                 ],
                 selectedOptionBuilder: (context, value) =>
                     Text(value.isEmpty ? 'Editorial' : value),
-                onChanged: (valor) => ref
-                    .read(filtrosProvider.notifier)
-                    .porEditorial(
-                      valor == null || valor.isEmpty ? null : valor,
-                    ),
+                onChanged: (valor) => notificador.porEditorial(
+                  valor == null || valor.isEmpty ? null : valor,
+                ),
               ),
             ),
           ],
         ),
+        const SizedBox(height: 8),
+        ShadSelect<OrdenCatalogo>(
+          initialValue: filtros.orden,
+          options: [
+            for (final orden in OrdenCatalogo.values)
+              ShadOption(value: orden, child: Text(orden.etiqueta)),
+          ],
+          selectedOptionBuilder: (context, orden) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(LucideIcons.arrowDownUp, size: 14),
+              const SizedBox(width: 6),
+              Flexible(child: Text('Orden: ${orden.etiqueta}')),
+            ],
+          ),
+          onChanged: (orden) {
+            if (orden != null) notificador.ordenar(orden);
+          },
+        ),
         const SizedBox(height: 10),
-        Row(
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            ShadSwitch(
-              value: filtros.soloDisponibles,
-              onChanged: (activo) =>
-                  ref.read(filtrosProvider.notifier).soloDisponibles(activo),
+            _Conmutador(
+              etiqueta: 'Disponibles',
+              activo: filtros.soloDisponibles,
+              onCambio: notificador.soloDisponibles,
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Sólo con ejemplares disponibles',
-                style: tema.textTheme.small,
-              ),
+            _Conmutador(
+              etiqueta: 'Novedades',
+              activo: filtros.soloNovedades,
+              onCambio: notificador.soloNovedades,
+            ),
+            _Conmutador(
+              etiqueta: 'Destacados',
+              activo: filtros.soloDestacados,
+              onCambio: notificador.soloDestacados,
             ),
             if (!filtros.estaVacio)
               ShadButton.link(
@@ -213,3 +409,32 @@ class _Filtros extends ConsumerWidget {
   }
 }
 
+/// Filtro que se prende y se apaga con un toque.
+class _Conmutador extends StatelessWidget {
+  const _Conmutador({
+    required this.etiqueta,
+    required this.activo,
+    required this.onCambio,
+  });
+
+  final String etiqueta;
+  final bool activo;
+  final ValueChanged<bool> onCambio;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    toggled: activo,
+    child: activo
+        ? ShadButton.secondary(
+            size: ShadButtonSize.sm,
+            leading: const Icon(LucideIcons.check, size: 14),
+            onPressed: () => onCambio(false),
+            child: Text(etiqueta),
+          )
+        : ShadButton.outline(
+            size: ShadButtonSize.sm,
+            onPressed: () => onCambio(true),
+            child: Text(etiqueta),
+          ),
+  );
+}

@@ -365,6 +365,11 @@ class BaseLocal {
           disciplina: fila[5] as String,
           cantidadEjemplares: cantidad,
           fechaAlta: fechaAlta,
+          descripcion:
+              'Libro ficticio de los datos de demostración, de la disciplina '
+              '${fila[5]}.',
+          // Dos destacados, para que el filtro tenga qué mostrar.
+          destacado: i == 1 || i == 4,
         ),
       );
 

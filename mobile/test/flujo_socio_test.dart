@@ -73,6 +73,8 @@ void main() {
 
   /// Crea la cuenta y abre la sesión pasando por las pantallas, como lo haría el socio.
   Future<void> registrarEIngresar(WidgetTester tester) async {
+    // Sin sesión la aplicación abre en el catálogo público: se pasa al ingreso.
+    await pulsar(tester, find.widgetWithText(ShadButton, 'Ingresar'));
     await pulsar(tester, find.text('Registrate'));
 
     await escribir(tester, 0, dni);

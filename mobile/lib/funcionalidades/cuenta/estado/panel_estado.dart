@@ -26,7 +26,7 @@ class ResumenCuenta {
 
   final List<PrestamoDetallado> prestamosActivos;
   final List<ReservaDetallada> reservasPendientes;
-  final List<LibroConDisponibilidad> novedades;
+  final List<Libro> novedades;
   final bool sancionado;
 
   /// Socio de la sesión, para consultar su suspensión y sus sanciones acumuladas.
@@ -123,6 +123,6 @@ extension RefrescoDeCuenta on WidgetRef {
     invalidate(catalogoProvider);
     invalidate(novedadesProvider);
     invalidate(libroProvider);
-    invalidate(ejemplaresDisponiblesProvider);
+    invalidate(circulacionProvider);
   }
 }

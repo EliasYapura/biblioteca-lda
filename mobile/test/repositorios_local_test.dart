@@ -6,6 +6,7 @@ import 'package:biblioteca_movil/datos/local/prestamo_repositorio_local.dart';
 import 'package:biblioteca_movil/datos/local/reserva_repositorio_local.dart';
 import 'package:biblioteca_movil/datos/local/sesion_repositorio_local.dart';
 import 'package:biblioteca_movil/datos/modelos/ejemplar.dart';
+import 'package:biblioteca_movil/datos/modelos/libro.dart';
 import 'package:biblioteca_movil/datos/modelos/prestamo.dart';
 import 'package:biblioteca_movil/datos/modelos/reserva.dart';
 import 'package:biblioteca_movil/datos/modelos/solicitud_renovacion.dart';
@@ -24,6 +25,7 @@ void main() {
   late BaseLocal base;
   late SesionRepositorioLocal sesion;
   late CatalogoRepositorioLocal catalogo;
+  late CirculacionRepositorioLocal circulacion;
   late PrestamoRepositorioLocal prestamos;
   late ReservaRepositorioLocal reservas;
 
@@ -40,9 +42,14 @@ void main() {
     // aplicación llega por `--dart-define=CLAVE_DEMO`.
     sesion = SesionRepositorioLocal(base, preferencias, claveDemo: clave);
     catalogo = CatalogoRepositorioLocal(base);
+    circulacion = CirculacionRepositorioLocal(base);
     prestamos = PrestamoRepositorioLocal(base, sesion);
     reservas = ReservaRepositorioLocal(base, sesion);
   });
+
+  /// Ejemplares que se pueden reservar de un libro, según la circulación.
+  Future<List<Ejemplar>> ejemplaresDisponibles(int idLibro) async =>
+      (await circulacion.deLibro(idLibro)).ejemplares;
 
   /// Crea una cuenta para el socio sembrado sin cuenta y abre la sesión.
   Future<void> ingresarComoSocioNuevo() async {
@@ -169,21 +176,21 @@ void main() {
 
   group('catálogo', () {
     test('sin filtros devuelve todos los libros activos', () async {
-      final resultados = await catalogo.buscar(const FiltrosCatalogo());
+      final resultado = await catalogo.buscar(const FiltrosCatalogo());
 
-      expect(resultados, isNotEmpty);
-      expect(resultados.length, base.libros.where((l) => l.activo).length);
+      expect(resultado.libros, isNotEmpty);
+      expect(resultado.total, base.libros.where((l) => l.activo).length);
     });
 
     test('la búsqueda encuentra por título', () async {
-      final resultados = await catalogo.buscar(
+      final resultado = await catalogo.buscar(
         const FiltrosCatalogo(texto: 'algoritmos'),
       );
 
-      expect(resultados, isNotEmpty);
+      expect(resultado.libros, isNotEmpty);
       expect(
-        resultados.every(
-          (r) => r.libro.titulo.toLowerCase().contains('algoritmos'),
+        resultado.libros.every(
+          (l) => l.titulo.toLowerCase().contains('algoritmos'),
         ),
         isTrue,
       );
@@ -193,42 +200,128 @@ void main() {
       final libro = base.libros.first;
 
       expect(
-        await catalogo.buscar(FiltrosCatalogo(texto: libro.autor)),
+        (await catalogo.buscar(FiltrosCatalogo(texto: libro.autor))).libros,
         isNotEmpty,
       );
       expect(
-        await catalogo.buscar(FiltrosCatalogo(texto: libro.isbn)),
+        (await catalogo.buscar(FiltrosCatalogo(texto: libro.isbn))).libros,
         isNotEmpty,
       );
     });
 
     test('el filtro por disciplina deja sólo esa disciplina', () async {
-      final resultados = await catalogo.buscar(
+      final resultado = await catalogo.buscar(
         const FiltrosCatalogo(disciplina: 'Matemática'),
       );
 
-      expect(resultados, isNotEmpty);
+      expect(resultado.libros, isNotEmpty);
       expect(
-        resultados.every((r) => r.libro.disciplina == 'Matemática'),
+        resultado.libros.every((l) => l.disciplina == 'Matemática'),
         isTrue,
       );
     });
 
     test('el filtro de disponibles excluye los libros sin ejemplares libres',
         () async {
-      final resultados = await catalogo.buscar(
+      final resultado = await catalogo.buscar(
         const FiltrosCatalogo(soloDisponibles: true),
       );
 
-      expect(resultados.every((r) => r.hayDisponibles), isTrue);
+      expect(resultado.libros.every((l) => l.disponible), isTrue);
     });
 
-    test('la disponibilidad se calcula sobre los ejemplares reales', () async {
-      // El libro 1 tiene 3 ejemplares y uno está prestado en los datos sembrados.
-      final item = await catalogo.obtener(1);
+    test('las novedades son los libros dados de alta dentro del plazo', () async {
+      final resultado = await catalogo.buscar(
+        const FiltrosCatalogo(soloNovedades: true),
+      );
+      final limite = DateTime.now().subtract(
+        const Duration(days: CatalogoRepositorioLocal.diasNovedad),
+      );
 
-      expect(item.totalEjemplares, 3);
-      expect(item.ejemplaresDisponibles, 2);
+      expect(resultado.libros, isNotEmpty);
+      expect(resultado.diasNovedad, CatalogoRepositorioLocal.diasNovedad);
+      expect(
+        resultado.libros.every((l) => l.esNovedad && !l.fechaAlta.isBefore(limite)),
+        isTrue,
+      );
+      expect(resultado.total, lessThan(base.libros.length));
+    });
+
+    test('el filtro de destacados deja sólo los destacados', () async {
+      final resultado = await catalogo.buscar(
+        const FiltrosCatalogo(soloDestacados: true),
+      );
+
+      expect(resultado.libros, isNotEmpty);
+      expect(resultado.libros.every((l) => l.destacado), isTrue);
+    });
+
+    test('ordena por título y por fecha de ingreso, en los dos sentidos', () async {
+      Future<List<Libro>> ordenados(OrdenCatalogo orden) async =>
+          (await catalogo.buscar(FiltrosCatalogo(orden: orden))).libros;
+
+      final az = await ordenados(OrdenCatalogo.tituloAscendente);
+      final za = await ordenados(OrdenCatalogo.tituloDescendente);
+      final recientes = await ordenados(OrdenCatalogo.masRecientes);
+
+      expect(az.map((l) => l.titulo).toList(), [
+        ...az.map((l) => l.titulo).toList()..sort(),
+      ]);
+      expect(za.map((l) => l.idLibro), az.reversed.map((l) => l.idLibro));
+      for (var i = 1; i < recientes.length; i++) {
+        expect(
+          recientes[i - 1].fechaAlta.isBefore(recientes[i].fechaAlta),
+          isFalse,
+        );
+      }
+    });
+
+    test('pagina los resultados sin repetir libros', () async {
+      final activos = base.libros.where((l) => l.activo).length;
+      final paginas =
+          (activos / CatalogoRepositorio.porPagina).ceil().clamp(1, 1 << 20);
+
+      final vistos = <int>[];
+      for (var pagina = 1; pagina <= paginas; pagina++) {
+        final resultado = await catalogo.buscar(
+          const FiltrosCatalogo(),
+          pagina: pagina,
+        );
+        expect(resultado.ultimaPagina, paginas);
+        expect(resultado.hayMas, pagina < paginas);
+        vistos.addAll(resultado.libros.map((l) => l.idLibro));
+      }
+
+      expect(vistos, hasLength(activos));
+      expect(vistos.toSet(), hasLength(activos));
+    });
+
+    test('el listado público no trae circulación, sólo si hay disponibles',
+        () async {
+      final libro = await catalogo.obtener(1);
+
+      // El libro 1 tiene 3 ejemplares y uno está prestado en los datos sembrados.
+      expect(libro.disponible, isTrue);
+      expect(libro.descripcion, isNotNull);
+    });
+
+    test('un libro inexistente lanza NoEncontradoExcepcion', () async {
+      expect(
+        () => catalogo.obtener(9999),
+        throwsA(isA<NoEncontradoExcepcion>()),
+      );
+    });
+  });
+
+  group('circulación', () {
+    test('se calcula sobre los ejemplares reales', () async {
+      // El libro 1 tiene 3 ejemplares y uno está prestado en los datos sembrados.
+      final datos = await circulacion.deLibro(1);
+
+      expect(datos.totalEjemplares, 3);
+      expect(datos.ejemplaresDisponibles, 2);
+      expect(datos.ejemplares, hasLength(2));
+      expect(datos.ejemplares.every((e) => e.estaDisponible), isTrue);
     });
 
     /// Deja el único ejemplar del libro 9 prestado, con el vencimiento indicado.
@@ -254,10 +347,11 @@ void main() {
       final vence = DateTime.now().add(const Duration(days: 4));
       prestarElUnicoEjemplarDelLibro9(vence: vence);
 
-      final item = await catalogo.obtener(9);
+      final datos = await circulacion.deLibro(9);
 
-      expect(item.hayDisponibles, isFalse);
-      expect(item.proximaDevolucion, vence);
+      expect(datos.hayDisponibles, isFalse);
+      expect(datos.proximaDevolucion, vence);
+      expect((await catalogo.obtener(9)).disponible, isFalse);
     });
 
     test(
@@ -270,10 +364,10 @@ void main() {
           vence: DateTime.now().subtract(const Duration(days: 6)),
         );
 
-        final item = await catalogo.obtener(9);
+        final datos = await circulacion.deLibro(9);
 
-        expect(item.hayDisponibles, isFalse);
-        expect(item.proximaDevolucion, isNull);
+        expect(datos.hayDisponibles, isFalse);
+        expect(datos.proximaDevolucion, isNull);
       },
     );
 
@@ -307,33 +401,20 @@ void main() {
           );
         }
 
-        final item = await catalogo.obtener(1);
+        final datos = await circulacion.deLibro(1);
 
-        expect(item.hayDisponibles, isFalse);
-        expect(item.proximaDevolucion, enTermino);
+        expect(datos.hayDisponibles, isFalse);
+        expect(datos.proximaDevolucion, enTermino);
       },
     );
 
-    test('las novedades vienen de la más reciente a la más antigua', () async {
-      final novedades = await catalogo.novedades();
+    test('la consulta de varios libros omite los inexistentes y el detalle',
+        () async {
+      final datos = await circulacion.deLibros([1, 2, 9999]);
 
-      for (var i = 1; i < novedades.length; i++) {
-        expect(
-          novedades[i - 1].libro.fechaAlta.isAfter(
-                novedades[i].libro.fechaAlta,
-              ) ||
-              novedades[i - 1].libro.fechaAlta ==
-                  novedades[i].libro.fechaAlta,
-          isTrue,
-        );
-      }
-    });
-
-    test('un libro inexistente lanza NoEncontradoExcepcion', () async {
-      expect(
-        () => catalogo.obtener(9999),
-        throwsA(isA<NoEncontradoExcepcion>()),
-      );
+      expect(datos.keys, unorderedEquals([1, 2]));
+      expect(datos[1]!.ejemplares, isEmpty);
+      expect(datos[1]!.ejemplaresDisponibles, 2);
     });
   });
 
@@ -341,7 +422,7 @@ void main() {
     setUp(ingresarComoSocioNuevo);
 
     test('se puede reservar un ejemplar disponible', () async {
-      final disponibles = await catalogo.ejemplaresDisponibles(2);
+      final disponibles = await ejemplaresDisponibles(2);
       final manana = _manana();
 
       final reserva = await reservas.crear(
@@ -355,17 +436,17 @@ void main() {
     });
 
     test('al reservar, el ejemplar deja de estar disponible', () async {
-      final disponibles = await catalogo.ejemplaresDisponibles(2);
+      final disponibles = await ejemplaresDisponibles(2);
       final idEjemplar = disponibles.first.idEjemplar;
 
       await reservas.crear(idEjemplar: idEjemplar, fechaRetiro: _manana());
 
-      final despues = await catalogo.ejemplaresDisponibles(2);
+      final despues = await ejemplaresDisponibles(2);
       expect(despues.map((e) => e.idEjemplar), isNot(contains(idEjemplar)));
     });
 
     test('la fecha de retiro no puede ser hoy', () async {
-      final disponibles = await catalogo.ejemplaresDisponibles(2);
+      final disponibles = await ejemplaresDisponibles(2);
 
       expect(
         () => reservas.crear(
@@ -377,7 +458,7 @@ void main() {
     });
 
     test('no se puede reservar dos veces el mismo libro', () async {
-      final disponibles = await catalogo.ejemplaresDisponibles(2);
+      final disponibles = await ejemplaresDisponibles(2);
 
       await reservas.crear(
         idEjemplar: disponibles.first.idEjemplar,
@@ -394,7 +475,7 @@ void main() {
     });
 
     test('al cancelar, el ejemplar vuelve a estar disponible', () async {
-      final disponibles = await catalogo.ejemplaresDisponibles(2);
+      final disponibles = await ejemplaresDisponibles(2);
       final idEjemplar = disponibles.first.idEjemplar;
 
       final reserva = await reservas.crear(
@@ -406,13 +487,13 @@ void main() {
 
       expect(await reservas.pendientes(), isEmpty);
       expect(
-        (await catalogo.ejemplaresDisponibles(2)).map((e) => e.idEjemplar),
+        (await ejemplaresDisponibles(2)).map((e) => e.idEjemplar),
         contains(idEjemplar),
       );
     });
 
     test('la cancelación queda registrada con su motivo', () async {
-      final disponibles = await catalogo.ejemplaresDisponibles(2);
+      final disponibles = await ejemplaresDisponibles(2);
 
       final reserva = await reservas.crear(
         idEjemplar: disponibles.first.idEjemplar,
@@ -546,7 +627,7 @@ void main() {
       prestamoDelSocioEnSesion(idPrestamo: 503, idEjemplar: 12);
       prestamoDelSocioEnSesion(idPrestamo: 504, idEjemplar: 13);
 
-      final disponibles = await catalogo.ejemplaresDisponibles(2);
+      final disponibles = await ejemplaresDisponibles(2);
 
       // Dos préstamos activos más esta reserva llegan justo al límite de 3.
       await reservas.crear(
@@ -555,7 +636,7 @@ void main() {
       );
 
       // Una segunda reserva de otro libro ya lo superaría.
-      final otros = await catalogo.ejemplaresDisponibles(5);
+      final otros = await ejemplaresDisponibles(5);
       expect(
         () => reservas.crear(
           idEjemplar: otros.first.idEjemplar,
@@ -607,7 +688,7 @@ void main() {
       final activos = await prestamos.activos();
 
       for (final prestamo in activos) {
-        final disponibles = await catalogo.ejemplaresDisponibles(
+        final disponibles = await ejemplaresDisponibles(
           prestamo.libro.idLibro,
         );
 

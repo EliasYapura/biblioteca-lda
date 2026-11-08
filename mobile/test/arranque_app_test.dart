@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Verifica que la aplicación se arme de verdad: tema, navegación, guarda de sesión y
@@ -16,6 +17,16 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     initializeDateFormatting('es_AR');
   });
+
+  /// Deja que la capa de datos responda: la demora simulada de los repositorios
+  /// locales no avanza sola con `pumpAndSettle`.
+  Future<void> asentar(WidgetTester tester) async {
+    await tester.pump();
+    for (var paso = 0; paso < 6; paso++) {
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    await tester.pumpAndSettle();
+  }
 
   /// Monta la aplicación en una superficie del tamaño de un teléfono, para que el
   /// layout se verifique al ancho real de uso y no al de escritorio.
@@ -35,7 +46,7 @@ void main() {
         child: const AppBiblioteca(),
       ),
     );
-    await tester.pumpAndSettle();
+    await asentar(tester);
   }
 
   /// Desplaza hasta el control y lo pulsa.
@@ -43,21 +54,55 @@ void main() {
     await tester.ensureVisible(finder);
     await tester.pumpAndSettle();
     await tester.tap(finder);
-    await tester.pumpAndSettle();
+    await asentar(tester);
   }
 
-  testWidgets('sin sesión, arranca en la pantalla de ingreso', (tester) async {
+  Future<void> irAlIngreso(WidgetTester tester) =>
+      pulsar(tester, find.widgetWithText(ShadButton, 'Ingresar'));
+
+  testWidgets('sin sesión, arranca en el catálogo público', (tester) async {
     await montar(tester);
 
-    expect(find.text('Biblioteca'), findsOneWidget);
-    expect(find.text('Ingresar'), findsOneWidget);
+    expect(find.text('Catálogo'), findsOneWidget);
+    expect(find.widgetWithText(ShadButton, 'Ingresar'), findsOneWidget);
+    // El visitante no ve la barra de secciones: sólo puede usar el catálogo.
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.textContaining(' libros'), findsOneWidget);
+  });
+
+  testWidgets('el visitante ve el detalle de un libro y se le invita a ingresar', (
+    tester,
+  ) async {
+    await montar(tester);
+
+    await pulsar(tester, find.text('Fundamentos de Algoritmos'));
+
+    expect(find.text('Detalle del libro'), findsOneWidget);
+    expect(find.text('Ficha'), findsOneWidget);
+    expect(find.text('Ingresá para reservar'), findsOneWidget);
+    // La circulación es sólo para socios.
+    expect(find.text('Reservar un ejemplar'), findsNothing);
+    expect(find.textContaining('disponibles de'), findsNothing);
+  });
+
+  testWidgets('desde el ingreso se puede volver al catálogo sin ingresar', (
+    tester,
+  ) async {
+    await montar(tester);
+    await irAlIngreso(tester);
+
     expect(find.text('Registrate'), findsOneWidget);
+
+    await pulsar(tester, find.text('Ver el catálogo'));
+
+    expect(find.text('Catálogo'), findsOneWidget);
   });
 
   testWidgets('el ingreso valida los campos vacíos', (tester) async {
     await montar(tester);
+    await irAlIngreso(tester);
 
-    await pulsar(tester, find.text('Ingresar'));
+    await pulsar(tester, find.widgetWithText(ShadButton, 'Ingresar'));
 
     expect(find.text('Ingrese su usuario.'), findsOneWidget);
     expect(find.text('Ingrese su contraseña.'), findsOneWidget);
@@ -65,6 +110,7 @@ void main() {
 
   testWidgets('se puede llegar al registro y volver', (tester) async {
     await montar(tester);
+    await irAlIngreso(tester);
 
     await pulsar(tester, find.text('Registrate'));
 
@@ -73,11 +119,12 @@ void main() {
 
     await pulsar(tester, find.text('Volver'));
 
-    expect(find.text('Ingresar'), findsOneWidget);
+    expect(find.text('Registrate'), findsOneWidget);
   });
 
   testWidgets('el registro valida el formato del DNI', (tester) async {
     await montar(tester);
+    await irAlIngreso(tester);
 
     await pulsar(tester, find.text('Registrate'));
 

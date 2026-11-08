@@ -153,6 +153,19 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
                         : () => context.go(Rutas.registro),
                     child: const Text('Registrate'),
                   ),
+                  const SizedBox(height: 8),
+                  // El catálogo es público (enunciado de la Etapa 2, punto 1).
+                  Text(
+                    'También podés consultar el catálogo sin cuenta.',
+                    style: tema.textTheme.muted,
+                    textAlign: TextAlign.center,
+                  ),
+                  ShadButton.link(
+                    onPressed: _enviando
+                        ? null
+                        : () => context.go(Rutas.catalogo),
+                    child: const Text('Ver el catálogo'),
+                  ),
                 ],
               ),
             ),

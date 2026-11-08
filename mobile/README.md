@@ -1,7 +1,7 @@
 # Biblioteca — Aplicación móvil (Etapa 2)
 
 Aplicación Flutter para el socio de la biblioteca: catálogo, reservas, préstamos y estado
-de la cuenta. Los requerimientos, la arquitectura y los casos de uso están en
+de la cuenta. El catálogo se puede consultar sin cuenta. Los requerimientos, la arquitectura y los casos de uso están en
 [`docs/etapa-2-requerimientos.md`](../docs/etapa-2-requerimientos.md).
 
 ## Requisitos
@@ -54,7 +54,7 @@ Todas usan la clave que se pasa en `CLAVE_DEMO`.
 flutter test
 ```
 
-Son 117 pruebas, repartidas en siete archivos:
+Son 165 pruebas, repartidas en diez archivos:
 
 | Archivo | Qué cubre |
 |---|---|
@@ -65,6 +65,10 @@ Son 117 pruebas, repartidas en siete archivos:
 | `test/sincronizador_avisos_test.dart` | Que los avisos se programen, se cancelen al cerrar sesión y no se dupliquen |
 | `test/repositorios_local_test.dart` | La capa de datos: registro, ingreso, catálogo, reservas, renovación y aislamiento entre socios |
 | `test/flujo_socio_test.dart` | El recorrido completo por las pantallas, desde el registro hasta la reserva |
+| `test/arranque_app_test.dart` | El arranque como visitante: catálogo público, detalle sin circulación y paso al ingreso |
+| `test/catalogo_estado_test.dart` | El paginado: carga por tramos, reinicio al cambiar filtros u orden y páginas tardías descartadas |
+| `test/cliente_api_test.dart` | El cliente HTTP: encabezados, token y cada error del contrato de la API, incluida la falta de conexión |
+| `test/catalogo_api_test.dart` | Los repositorios del catálogo y la circulación sobre la API, contra respuestas con la forma del backend |
 
 Las pruebas no dependen de `CLAVE_DEMO` ni de un dispositivo: crean su propia cuenta con el
 registro e inyectan la clave y un servicio de avisos inerte.
@@ -101,8 +105,9 @@ lib/
 │   └── widgets/              Componentes compartidos
 ├── datos/
 │   ├── modelos/              Modelos espejo del esquema del backend
-│   ├── repositorios/         Interfaces: el contrato que la Etapa 3 tendrá que cumplir
-│   ├── local/                Implementación de la Etapa 2, sobre datos ficticios
+│   ├── repositorios/         Interfaces: el contrato que cumplen las dos implementaciones
+│   ├── api/                  Implementación sobre la API del backend (cliente HTTP y repositorios)
+│   ├── local/                Implementación sobre datos ficticios, para las pruebas
 │   └── proveedores.dart      Punto único de inyección de la capa de datos
 └── funcionalidades/
     ├── acceso/               Registro e ingreso
@@ -114,13 +119,36 @@ lib/
 
 ## Notas sobre la capa de datos
 
-En esta etapa el backend todavía no expone una API, así que cada repositorio se define
-como una interfaz con una implementación local sobre datos ficticios. Las pantallas
-dependen de la interfaz, nunca de la implementación, y la decisión de cuál se usa está
-únicamente en `lib/datos/proveedores.dart`.
+Cada repositorio se define como una interfaz con dos implementaciones: una que consume la
+API del backend (`lib/datos/api/`) y otra local sobre datos ficticios (`lib/datos/local/`).
+Las pantallas dependen de la interfaz, nunca de la implementación, y la decisión de cuál se
+usa está únicamente en `lib/datos/proveedores.dart`.
 
-En la Etapa 3 se agregan las implementaciones que consumen la API REST y se cambia ese
-archivo: ninguna pantalla se modifica.
+El catálogo se separa en dos contratos, igual que la API: `CatalogoRepositorio` es público
+y `CirculacionRepositorio` (qué ejemplares hay y cuándo vuelve el próximo) es sólo para
+socios autenticados.
+
+**Estado de la integración.** Las implementaciones del catálogo y de la circulación sobre la
+API ya están hechas y probadas, pero `proveedores.dart` todavía inyecta las locales. Todas se
+cambian juntas cuando también la sesión, los préstamos y las reservas hablen con la API: si se
+mezclaran las fuentes, un libro del servidor se reservaría con un ejemplar de los datos
+locales. Las implementaciones locales se conservan después para las pruebas, que no
+dependen de un servidor.
+
+### Dirección del servidor
+
+Se configura al compilar con `API_URL`. Por defecto es `http://10.0.2.2:8000/api/v1`, que es
+la computadora vista desde el emulador de Android:
+
+```bash
+flutter run --dart-define=API_URL=http://10.0.2.2:8000/api/v1
+```
+
+Android sólo permite HTTP sin cifrar hacia el servidor de desarrollo (`10.0.2.2`, `localhost`
+y `127.0.0.1`; ver `android/app/src/main/res/xml/network_security_config.xml`). Cualquier otra
+dirección tiene que ser HTTPS, porque el token de la sesión viaja en cada pedido. Para
+probar en un teléfono físico sin HTTPS, lo más simple es `adb reverse tcp:8000 tcp:8000` y
+`API_URL=http://127.0.0.1:8000/api/v1`.
 
 Las implementaciones locales introducen una demora artificial (`demora_simulada.dart`) para
 que los estados de carga de la interfaz sean visibles y para que las pantallas estén

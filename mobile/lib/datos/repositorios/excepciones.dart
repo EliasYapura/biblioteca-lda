@@ -1,5 +1,12 @@
+/// Errores de la capa de datos.
+///
+/// Las pantallas sólo conocen estas excepciones, nunca códigos HTTP: da lo mismo que el
+/// error venga de la API o de la implementación local. Cada una corresponde a un
+/// `codigo` del contrato de la API (docs/api-contrato.md, sección 2).
+library;
+
 /// Error de regla de negocio: la operación es válida como pedido, pero las reglas de la
-/// biblioteca no la permiten.
+/// biblioteca no la permiten. API: `409 regla_negocio`.
 ///
 /// Espejo de `App\Exceptions\ReglaNegocioException` del backend. Lleva una lista de
 /// motivos porque una misma operación puede estar impedida por varias razones a la vez.
@@ -17,7 +24,7 @@ class ReglaNegocioExcepcion implements Exception {
 }
 
 /// Error de autenticación. El mensaje es siempre genérico, para no revelar si el que no
-/// existe es el usuario o la contraseña.
+/// existe es el usuario o la contraseña. API: `401 credenciales_invalidas`.
 class CredencialesInvalidasExcepcion implements Exception {
   const CredencialesInvalidasExcepcion([
     this.mensaje = 'Usuario o contraseña incorrectos.',
@@ -29,7 +36,7 @@ class CredencialesInvalidasExcepcion implements Exception {
   String toString() => 'CredencialesInvalidasExcepcion: $mensaje';
 }
 
-/// No se encontró el recurso pedido.
+/// No se encontró el recurso pedido. API: `404 no_encontrado`.
 class NoEncontradoExcepcion implements Exception {
   const NoEncontradoExcepcion(this.mensaje);
 
@@ -38,3 +45,100 @@ class NoEncontradoExcepcion implements Exception {
   @override
   String toString() => 'NoEncontradoExcepcion: $mensaje';
 }
+
+/// Los datos enviados tienen un formato inválido. API: `422 validacion`.
+///
+/// [errores] asocia cada campo con sus mensajes, para mostrarlos junto al campo.
+class ValidacionExcepcion implements Exception {
+  const ValidacionExcepcion(this.mensaje, this.errores);
+
+  final String mensaje;
+  final Map<String, List<String>> errores;
+
+  /// Primer mensaje del campo, o `null` si el campo no tiene errores.
+  String? de(String campo) => errores[campo]?.firstOrNull;
+
+  @override
+  String toString() => 'ValidacionExcepcion: $mensaje $errores';
+}
+
+/// El token venció o fue revocado: hay que volver a ingresar. API: `401 no_autenticado`.
+class SesionVencidaExcepcion implements Exception {
+  const SesionVencidaExcepcion([
+    this.mensaje = 'Tu sesión venció. Ingresá nuevamente.',
+  ]);
+
+  final String mensaje;
+
+  @override
+  String toString() => 'SesionVencidaExcepcion: $mensaje';
+}
+
+/// La cuenta no puede hacer la operación: personal de la biblioteca, cuenta
+/// inhabilitada o permiso retirado. API: `403` con [codigo] `solo_socios`,
+/// `cuenta_inhabilitada` o `prohibido`.
+class AccesoDenegadoExcepcion implements Exception {
+  const AccesoDenegadoExcepcion(this.codigo, this.mensaje);
+
+  final String codigo;
+  final String mensaje;
+
+  @override
+  String toString() => 'AccesoDenegadoExcepcion($codigo): $mensaje';
+}
+
+/// Se superó un límite de intentos. API: `429 demasiados_intentos`.
+class DemasiadosIntentosExcepcion implements Exception {
+  const DemasiadosIntentosExcepcion(this.mensaje, {this.reintentarEn});
+
+  final String mensaje;
+
+  /// Cuánto esperar antes de volver a probar, si el servidor lo informó.
+  final Duration? reintentarEn;
+
+  @override
+  String toString() => 'DemasiadosIntentosExcepcion: $mensaje';
+}
+
+/// No hubo respuesta: sin red, servidor apagado o demasiado lento.
+class SinConexionExcepcion implements Exception {
+  const SinConexionExcepcion([
+    this.mensaje =
+        'No pudimos conectarnos con la biblioteca. Revisá tu conexión e intentá de nuevo.',
+  ]);
+
+  final String mensaje;
+
+  @override
+  String toString() => 'SinConexionExcepcion: $mensaje';
+}
+
+/// El servidor respondió con un error inesperado (`500`) o con algo que no es el JSON
+/// del contrato.
+class ErrorServidorExcepcion implements Exception {
+  const ErrorServidorExcepcion([
+    this.mensaje = 'Ocurrió un error en el servidor. Intentá nuevamente más tarde.',
+  ]);
+
+  final String mensaje;
+
+  @override
+  String toString() => 'ErrorServidorExcepcion: $mensaje';
+}
+
+/// Mensaje para mostrar al usuario a partir de cualquier error de la capa de datos.
+///
+/// Un error que no es de esta lista es un defecto de la aplicación: no se muestra su
+/// texto, que puede ser técnico, sino un mensaje genérico.
+String mensajeDeError(Object error) => switch (error) {
+  ReglaNegocioExcepcion(:final mensaje) => mensaje,
+  CredencialesInvalidasExcepcion(:final mensaje) => mensaje,
+  NoEncontradoExcepcion(:final mensaje) => mensaje,
+  ValidacionExcepcion(:final mensaje) => mensaje,
+  SesionVencidaExcepcion(:final mensaje) => mensaje,
+  AccesoDenegadoExcepcion(:final mensaje) => mensaje,
+  DemasiadosIntentosExcepcion(:final mensaje) => mensaje,
+  SinConexionExcepcion(:final mensaje) => mensaje,
+  ErrorServidorExcepcion(:final mensaje) => mensaje,
+  _ => 'Ocurrió un error inesperado. Intentá nuevamente.',
+};

@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Comunicación con la API del backend. Flutter sólo lo declara en las variantes de
+         depuración: sin esta línea, la versión de entrega no tendría acceso a la red. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Avisos de vencimiento de préstamos (RF-13). Son notificaciones locales: las
          programa el propio dispositivo, no hay servidor involucrado.
          Desde Android 13 el permiso se pide en tiempo de ejecución, y sólo cuando el
@@ -10,7 +13,8 @@
     <application
         android:label="Biblioteca"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:networkSecurityConfig="@xml/network_security_config">
         <activity
             android:name=".MainActivity"
             android:exported="true"

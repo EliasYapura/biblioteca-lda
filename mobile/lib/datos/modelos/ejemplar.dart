@@ -22,7 +22,7 @@ class Ejemplar {
     required this.idLibro,
     required this.codigoEjemplar,
     required this.estado,
-    required this.fechaAlta,
+    this.fechaAlta,
     this.observacion,
     this.activo = true,
   });
@@ -33,7 +33,9 @@ class Ejemplar {
   final String? observacion;
   final EstadoEjemplar estado;
   final bool activo;
-  final DateTime fechaAlta;
+
+  /// `null` cuando el ejemplar viene de la API, que no lo informa.
+  final DateTime? fechaAlta;
 
   bool get estaDisponible => activo && estado == EstadoEjemplar.disponible;
 
