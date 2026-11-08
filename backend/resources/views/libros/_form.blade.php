@@ -76,3 +76,51 @@
         @endif
     </div>
 </div>
+
+<h6 class="border-bottom pb-2 mb-3 mt-4">Catálogo de la aplicación móvil</h6>
+@if (! $esEdicion)
+    <p class="small text-muted">Si el ISBN ya existe, estos datos no se aplican: se conservan los del libro existente.</p>
+@endif
+<div class="mb-3">
+    <label for="descripcion" class="form-label">Descripción</label>
+    <textarea id="descripcion" name="descripcion" rows="4" maxlength="2000"
+        class="form-control @error('descripcion') is-invalid @enderror"
+        placeholder="Reseña breve del contenido. Opcional.">{{ old('descripcion', $libro->descripcion) }}</textarea>
+    @error('descripcion')
+        <div class="invalid-feedback">{{ $message }}</div>
+    @else
+        <small class="text-muted">Se muestra completa en el detalle del libro y recortada en el listado. Máximo 2000 caracteres.</small>
+    @enderror
+</div>
+<div class="row mb-3">
+    <div class="col-md-8">
+        <label for="portada" class="form-label">Portada</label>
+        <input type="file" id="portada" name="portada" accept=".jpg,.jpeg,.png,.webp"
+            class="form-control @error('portada') is-invalid @enderror">
+        @error('portada')
+            <div class="invalid-feedback">{{ $message }}</div>
+        @else
+            <small class="text-muted">JPG, PNG o WEBP, hasta 2 MB. Opcional: sin portada, la aplicación muestra un ícono.</small>
+        @enderror
+
+        @if ($esEdicion && $libro->portada)
+            <div class="d-flex align-items-center gap-3 mt-2">
+                <img src="{{ route('api.catalogo.portada', $libro) }}" alt="Portada actual"
+                    class="rounded border" style="height: 96px; width: auto;">
+                <div class="form-check">
+                    <input type="checkbox" id="quitar_portada" name="quitar_portada" value="1" class="form-check-input"
+                        @checked(old('quitar_portada'))>
+                    <label for="quitar_portada" class="form-check-label">Quitar la portada actual</label>
+                </div>
+            </div>
+        @endif
+    </div>
+    <div class="col-md-4 d-flex align-items-end">
+        <div class="form-check form-switch mb-2">
+            <input type="checkbox" id="destacado" name="destacado" value="1" role="switch"
+                class="form-check-input @error('destacado') is-invalid @enderror"
+                @checked(old('destacado', $libro->destacado))>
+            <label for="destacado" class="form-check-label">Destacado en el catálogo</label>
+        </div>
+    </div>
+</div>

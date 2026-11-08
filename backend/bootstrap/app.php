@@ -1,6 +1,8 @@
 <?php
 
+use App\Exceptions\ApiException;
 use App\Exceptions\ReglaNegocioException;
+use App\Support\ErroresApi;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -10,6 +12,9 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        // API para la aplicación móvil (Etapa 2). Contrato: docs/api-contrato.md.
+        api: __DIR__.'/../routes/api.php',
+        apiPrefix: 'api/v1',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
@@ -18,6 +23,20 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo(fn () => route('dashboard'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Errores esperables, que se le informan al usuario: no van al log.
+        $exceptions->dontReport([ReglaNegocioException::class, ApiException::class]);
+
+        // Todo pedido a la API responde JSON, aunque el cliente no envíe "Accept".
+        $exceptions->shouldRenderJsonWhen(
+            fn (Request $request) => $request->is('api/*') || $request->expectsJson()
+        );
+
+        // API: un único formato de error para cualquier excepción. Va primero para
+        // que ninguna de las respuestas del sistema web (redirecciones) le gane.
+        $exceptions->render(function (Throwable $e, Request $request) {
+            return $request->is('api/*') ? ErroresApi::render($e) : null;
+        });
+
         // Violaciones de reglas de negocio: se vuelve al formulario con los motivos.
         $exceptions->render(function (ReglaNegocioException $e, Request $request) {
             if ($request->expectsJson()) {

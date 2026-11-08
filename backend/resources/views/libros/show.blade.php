@@ -62,6 +62,47 @@
     </div>
 
     <div class="card mb-4">
+        <div class="card-header bg-info text-dark">
+            <h5 class="mb-0"><i class="bi bi-phone me-2"></i>Catálogo de la aplicación móvil</h5>
+        </div>
+        <div class="card-body">
+            <div class="d-flex gap-4 flex-wrap flex-md-nowrap">
+                @if ($libro->portada)
+                    <img src="{{ route('api.catalogo.portada', $libro) }}" alt="Portada de {{ $libro->titulo }}"
+                        class="rounded border flex-shrink-0" style="height: 160px; width: auto;">
+                @endif
+                <dl class="row mb-0 flex-grow-1">
+                    <dt class="col-sm-3">Destacado</dt>
+                    <dd class="col-sm-9">
+                        @if ($libro->destacado)
+                            <span class="badge bg-warning text-dark"><i class="bi bi-star-fill me-1"></i>Destacado</span>
+                        @else
+                            <span class="text-muted">No</span>
+                        @endif
+                    </dd>
+                    <dt class="col-sm-3">Novedad</dt>
+                    <dd class="col-sm-9">
+                        @if ($esNovedad)
+                            <span class="badge bg-success">Novedad</span>
+                            <small class="text-muted ms-1">dado de alta hace menos de {{ $diasNovedad }} días</small>
+                        @else
+                            <span class="text-muted">No (el plazo es de {{ $diasNovedad }} días desde el alta)</span>
+                        @endif
+                    </dd>
+                    <dt class="col-sm-3">Descripción</dt>
+                    <dd class="col-sm-9 mb-0">
+                        @if ($libro->descripcion)
+                            <p class="mb-0" style="white-space: pre-line;">{{ $libro->descripcion }}</p>
+                        @else
+                            <span class="text-muted">Sin descripción</span>
+                        @endif
+                    </dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
         <div class="card-header bg-warning text-dark">
             <h5 class="mb-0"><i class="bi bi-bar-chart me-2"></i>Estadísticas de Ejemplares</h5>
         </div>

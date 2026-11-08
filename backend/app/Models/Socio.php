@@ -267,11 +267,19 @@ class Socio extends Model
      */
     public function sancionesVigentes(): int
     {
-        if ($this->suspendido_hasta !== null && ! $this->suspensionVigente()) {
+        if ($this->suspensionCumplida()) {
             return 0;
         }
 
         return $this->sanciones_acumuladas;
+    }
+
+    /**
+     * `true` si tuvo una suspensión que ya terminó pero todavía no se saldó en la base.
+     */
+    public function suspensionCumplida(): bool
+    {
+        return $this->suspendido_hasta !== null && ! $this->suspensionVigente();
     }
 
     /**
@@ -286,9 +294,6 @@ class Socio extends Model
         return (int) ceil(now()->diffInDays($this->suspendido_hasta, absolute: true));
     }
 
-    /**
-     * Funcionalidad nueva de la Etapa 1: levantar manualmente la sanción.
-     */
     /**
      * Funcionalidad nueva de la Etapa 1: levantar manualmente la sanción.
      *

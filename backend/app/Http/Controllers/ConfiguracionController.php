@@ -23,6 +23,9 @@ class ConfiguracionController extends Controller
             'sancionesParaSuspender' => Socio::SANCIONES_PARA_SUSPENDER,
             'minimo' => Configuracion::SUSPENSION_DIAS_MINIMO,
             'maximo' => Configuracion::SUSPENSION_DIAS_MAXIMO,
+            'diasNovedad' => Configuracion::diasDeNovedad(),
+            'novedadMinimo' => Configuracion::NOVEDAD_DIAS_MINIMO,
+            'novedadMaximo' => Configuracion::NOVEDAD_DIAS_MAXIMO,
         ]);
     }
 
@@ -36,8 +39,14 @@ class ConfiguracionController extends Controller
             $request->user()->id_usuario,
         );
 
+        Configuracion::guardar(
+            Configuracion::NOVEDAD_DIAS,
+            (string) $datos['novedad_dias'],
+            $request->user()->id_usuario,
+        );
+
         return redirect()
             ->route('configuracion.edit')
-            ->with('success', 'Configuración actualizada. Se aplica a las suspensiones que se generen de ahora en más.');
+            ->with('success', 'Configuración actualizada.');
     }
 }

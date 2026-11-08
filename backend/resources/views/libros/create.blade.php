@@ -14,7 +14,7 @@
             <h5 class="mb-0">Datos del Libro</h5>
         </div>
         <div class="card-body">
-            <form method="POST" action="{{ route('libros.store') }}">
+            <form method="POST" action="{{ route('libros.store') }}" enctype="multipart/form-data">
                 @csrf
 
                 @include('libros._form')

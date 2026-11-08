@@ -41,6 +41,7 @@ CREATE DATABASE biblioteca_laravel CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode
 | `APP_LOCALE` | `es` | Idioma de la aplicación |
 | `APP_TIMEZONE` | `America/Argentina/Buenos_Aires` | Necesaria para el vencimiento de las 18:00 |
 | `SEED_DEMO_PASSWORD` | *(vacío)* | Contraseña de los usuarios demo; vacía = se genera al azar |
+| `SANCTUM_EXPIRATION` | `10080` | Vida de los tokens de la aplicación móvil, en minutos (7 días) |
 
 El archivo `.env` está en `.gitignore`: **nunca** se commitea. Solo se versiona `.env.example`
 sin valores reales.
@@ -72,6 +73,27 @@ O bien compilar los assets una vez (`npm run build`) y usar solo `php artisan se
 El sistema original (`../legacy/`) sigue funcionando en paralelo vía Apache/XAMPP, con su propia
 base `biblioteca_final`.
 
+## API para la aplicación móvil (Etapa 2)
+
+El mismo servidor expone una API JSON bajo `/api/v1`, autenticada con tokens de
+**Laravel Sanctum**, que consume la aplicación Flutter de `../mobile/`. El contrato completo
+(endpoints, parámetros, respuestas y errores) está en
+[`../docs/api-contrato.md`](../docs/api-contrato.md).
+
+Para que la aplicación la alcance desde el emulador de Android, el servidor tiene que escuchar
+en todas las interfaces:
+
+```bash
+php artisan serve --host=0.0.0.0 --port=8000
+```
+
+Desde el emulador, la computadora se ve como `10.0.2.2`. Desde un teléfono físico en la misma
+red, se usa la IP local de la computadora.
+
+Los tokens vencidos se borran con `php artisan sanctum:prune-expired --hours=24`, que ya está
+programado a diario en `routes/console.php`. Para que corra solo, el programador de tareas de
+Laravel tiene que estar activo (`php artisan schedule:work`).
+
 ## Tests
 
 ```bash
@@ -90,20 +112,28 @@ Los tests usan SQLite en memoria (ver `phpunit.xml`), no tocan la base MySQL. Cu
   suspensión impide pedir y reservar, y al cumplirse el contador vuelve a cero.
 - Solicitudes de renovación: pedir no renueva, sólo la aprobación renueva, el rechazo exige motivo y
   un socio no puede pedir sobre el préstamo de otro.
+- API (`tests/Feature/Api`): ingreso con token, vencimiento y revocación, rechazo del personal,
+  registro con DNI y correo sin revelar qué DNI son socios, límites de intentos y formato
+  uniforme de errores sin detalles internos.
 
 ## Estructura relevante
 
 ```
 app/
 ├── Exceptions/ReglaNegocioException.php   # violaciones de reglas → alerta en el formulario
+├── Exceptions/ApiException.php            # errores de la API con código propio
 ├── Http/Controllers/                       # un controlador por entidad, delgados
+├── Http/Controllers/Api/                   # controladores de la API móvil
 ├── Http/Requests/                          # Form Requests con mensajes en español
+├── Http/Resources/                         # forma JSON de cada recurso de la API
 ├── Models/                                 # Eloquent: relaciones, scopes y reglas de cada entidad
-├── Services/                               # PrestamoService y ReservaService (transacciones + lockForUpdate)
-└── Support/DiasHabiles.php                 # migración de utils/fecha_helper.php
+├── Services/                               # PrestamoService, ReservaService, RegistroService (transacciones + lockForUpdate)
+├── Support/DiasHabiles.php                 # migración de utils/fecha_helper.php
+└── Support/ErroresApi.php                  # formato único de errores de la API
 resources/views/                            # Blade: layouts, partials y una carpeta por módulo
 resources/js/circulacion.js                 # búsqueda dinámica de socio/libro/ejemplar
 routes/web.php                              # rutas RESTful agrupadas por permiso
+routes/api.php                              # API /api/v1: públicos y protegidos por token
 tests/                                      # Feature + Unit
 ```
 

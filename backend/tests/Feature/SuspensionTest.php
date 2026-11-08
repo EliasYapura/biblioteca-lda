@@ -191,7 +191,7 @@ class SuspensionTest extends TestCase
     public function test_el_administrador_configura_la_duracion(): void
     {
         $this->actingAs(Usuario::factory()->administrador()->create())
-            ->put(route('configuracion.update'), ['suspension_dias' => 45])
+            ->put(route('configuracion.update'), ['suspension_dias' => 45, 'novedad_dias' => 30])
             ->assertRedirect(route('configuracion.edit'))
             ->assertSessionHas('success');
 

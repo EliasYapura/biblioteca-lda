@@ -76,11 +76,20 @@ class UsuarioController extends Controller
             return back()->withInput()->with('error', 'No puede quitarse a sí mismo el rol de administrador.');
         }
 
+        $seVinculaAOtroSocio = $usuario->esSocio()
+            && ($datos['rol'] !== Usuario::ROL_SOCIO || (int) $datos['id_socio'] !== $usuario->id_socio);
+
         $usuario->update([
             'nombre_usuario' => $datos['nombre_usuario'],
             'rol' => $datos['rol'],
             'id_socio' => $datos['rol'] === Usuario::ROL_SOCIO ? $datos['id_socio'] : null,
         ]);
+
+        // Si deja de ser socio o pasa a otra ficha, las sesiones abiertas en la
+        // aplicación no pueden seguir mostrando los datos de la ficha anterior.
+        if ($seVinculaAOtroSocio) {
+            $usuario->cerrarSesionesDeLaApp();
+        }
 
         return redirect()->route('usuarios.index')->with('success', 'Usuario actualizado exitosamente.');
     }
@@ -94,6 +103,9 @@ class UsuarioController extends Controller
     {
         $usuario->forceFill(['password_hash' => Hash::make($request->validated('password'))])->save();
 
+        // Una contraseña nueva cierra las sesiones de la aplicación abiertas con la anterior.
+        $usuario->cerrarSesionesDeLaApp();
+
         return redirect()->route('usuarios.index')->with('success', "Contraseña de \"{$usuario->nombre_usuario}\" actualizada.");
     }
 
@@ -104,6 +116,7 @@ class UsuarioController extends Controller
         }
 
         $usuario->forceFill(['activo' => false])->save();
+        $usuario->cerrarSesionesDeLaApp();
 
         return redirect()->route('usuarios.index')->with('success', "Usuario \"{$usuario->nombre_usuario}\" dado de baja.");
     }

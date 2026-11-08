@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\DarDeBajaRequest;
 use App\Http\Requests\StoreLibroRequest;
 use App\Http\Requests\UpdateLibroRequest;
+use App\Models\Configuracion;
 use App\Models\Libro;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,11 +34,17 @@ class LibroController extends Controller
 
     public function store(StoreLibroRequest $request): RedirectResponse
     {
-        $datos = $request->validated();
+        $datos = $request->safe()->except(['portada']);
         $cantidad = (int) $datos['cantidad_ejemplares'];
         unset($datos['cantidad_ejemplares']);
 
         [$libro, $esNuevo] = Libro::registrarIngreso($datos, $cantidad);
+
+        // Si el ISBN ya existía sólo se suman ejemplares, como en el legacy: los datos
+        // del formulario, portada incluida, no pisan los del libro existente.
+        if ($esNuevo && $request->hasFile('portada')) {
+            $libro->guardarPortada($request->file('portada'));
+        }
 
         $mensaje = $esNuevo
             ? 'Libro creado exitosamente junto con sus ejemplares.'
@@ -50,9 +57,13 @@ class LibroController extends Controller
     {
         $libro->load(['ejemplares' => fn ($q) => $q->disponibles()->orderBy('codigo_ejemplar')]);
 
+        $diasNovedad = Configuracion::diasDeNovedad();
+
         return view('libros.show', [
             'libro' => $libro,
             'estadisticas' => $libro->estadisticasEjemplares(),
+            'diasNovedad' => $diasNovedad,
+            'esNovedad' => $libro->esNovedad($diasNovedad),
         ]);
     }
 
@@ -63,8 +74,14 @@ class LibroController extends Controller
 
     public function update(UpdateLibroRequest $request, Libro $libro): RedirectResponse
     {
-        $libro->update($request->validated());
+        $libro->update($request->safe()->except(['portada', 'quitar_portada']));
         $libro->sincronizarCantidad();
+
+        if ($request->hasFile('portada')) {
+            $libro->guardarPortada($request->file('portada'));
+        } elseif ($request->validated('quitar_portada')) {
+            $libro->quitarPortada();
+        }
 
         return redirect()->route('libros.index')->with('success', 'Libro actualizado exitosamente.');
     }

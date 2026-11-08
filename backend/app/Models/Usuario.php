@@ -6,14 +6,18 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Laravel\Sanctum\HasApiTokens;
 
 /**
  * Usuario del sistema. Reemplaza al modelo "User" por defecto de Laravel
  * para conservar la tabla "usuarios" del esquema original.
+ *
+ * El sistema web autentica por sesión; la aplicación móvil, por token de Sanctum
+ * (ver routes/api.php).
  */
 class Usuario extends Authenticatable
 {
-    use HasFactory;
+    use HasApiTokens, HasFactory;
 
     public const ROL_ADMINISTRADOR = 'administrador';
 
@@ -68,6 +72,30 @@ class Usuario extends Authenticatable
     public function getRememberTokenName(): string
     {
         return '';
+    }
+
+    /**
+     * Revoca todos los tokens de la aplicación móvil: cierra la sesión en todos los
+     * dispositivos. Se usa al cambiar la contraseña, al dar de baja la cuenta o al
+     * quitarle el rol de socio.
+     */
+    public function cerrarSesionesDeLaApp(): void
+    {
+        $this->tokens()->delete();
+    }
+
+    /**
+     * `true` si la cuenta puede usar la aplicación móvil: usuario activo, con rol socio
+     * y vinculado a un socio que no fue dado de baja.
+     *
+     * Un socio suspendido sí puede: entra y consulta, aunque no pueda operar.
+     */
+    public function puedeUsarLaApp(): bool
+    {
+        return $this->activo
+            && $this->esSocio()
+            && $this->socio !== null
+            && $this->socio->activo;
     }
 
     // ====================================

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ValidaDatosDeCatalogo;
 use App\Models\Libro;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -12,6 +13,8 @@ use Illuminate\Validation\Rule;
  */
 class StoreLibroRequest extends FormRequest
 {
+    use ValidaDatosDeCatalogo;
+
     public function authorize(): bool
     {
         return $this->user()->can('gestionar-biblioteca');
@@ -20,6 +23,7 @@ class StoreLibroRequest extends FormRequest
     public function rules(): array
     {
         return [
+            ...$this->reglasDeCatalogo(),
             'titulo' => ['required', 'string', 'max:200'],
             'isbn' => ['required', 'string', 'max:20'],
             'autor' => ['required', 'string', 'max:150'],
@@ -33,6 +37,7 @@ class StoreLibroRequest extends FormRequest
     public function messages(): array
     {
         return [
+            ...$this->mensajesDeCatalogo(),
             'titulo.required' => 'El título es obligatorio.',
             'titulo.max' => 'El título no puede superar los 200 caracteres.',
             'isbn.required' => 'El ISBN es obligatorio.',
@@ -50,5 +55,10 @@ class StoreLibroRequest extends FormRequest
             'cantidad_ejemplares.min' => 'Debe ingresar al menos 1 ejemplar.',
             'cantidad_ejemplares.max' => 'No se pueden ingresar más de 999 ejemplares a la vez.',
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->prepararDatosDeCatalogo();
     }
 }

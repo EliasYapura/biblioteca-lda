@@ -19,6 +19,11 @@ class Configuracion extends Model
     public const SUSPENSION_DIAS = 'suspension_dias';
 
     /**
+     * Días desde el alta durante los que un libro se considera novedad en el catálogo.
+     */
+    public const NOVEDAD_DIAS = 'novedad_dias';
+
+    /**
      * Valores por omisión, usados cuando el parámetro todavía no está en la base.
      */
     public const PREDETERMINADOS = [
@@ -27,7 +32,15 @@ class Configuracion extends Model
             'descripcion' => 'Días que dura la suspensión al acumular '
                 .Socio::SANCIONES_PARA_SUSPENDER.' sanciones.',
         ],
+        self::NOVEDAD_DIAS => [
+            'valor' => '30',
+            'descripcion' => 'Días desde su alta durante los que un libro figura como novedad.',
+        ],
     ];
+
+    public const NOVEDAD_DIAS_MINIMO = 1;
+
+    public const NOVEDAD_DIAS_MAXIMO = 365;
 
     /**
      * Límites admitidos para la duración de la suspensión.
@@ -66,6 +79,14 @@ class Configuracion extends Model
         $valor = static::valor(self::SUSPENSION_DIAS);
 
         return max(self::SUSPENSION_DIAS_MINIMO, (int) $valor);
+    }
+
+    /**
+     * Criterio de novedad del catálogo, en días.
+     */
+    public static function diasDeNovedad(): int
+    {
+        return max(self::NOVEDAD_DIAS_MINIMO, (int) static::valor(self::NOVEDAD_DIAS));
     }
 
     public static function valor(string $clave): string

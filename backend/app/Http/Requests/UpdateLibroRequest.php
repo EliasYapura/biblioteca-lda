@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ValidaDatosDeCatalogo;
 use App\Models\Libro;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -12,6 +13,8 @@ use Illuminate\Validation\Rule;
  */
 class UpdateLibroRequest extends FormRequest
 {
+    use ValidaDatosDeCatalogo;
+
     public function authorize(): bool
     {
         return $this->user()->can('gestionar-biblioteca');
@@ -20,6 +23,9 @@ class UpdateLibroRequest extends FormRequest
     public function rules(): array
     {
         return [
+            ...$this->reglasDeCatalogo(),
+            // Quitar la portada actual sin subir otra.
+            'quitar_portada' => ['boolean'],
             'titulo' => ['required', 'string', 'max:200'],
             'isbn' => [
                 'required',
@@ -37,6 +43,7 @@ class UpdateLibroRequest extends FormRequest
     public function messages(): array
     {
         return [
+            ...$this->mensajesDeCatalogo(),
             'titulo.required' => 'El título es obligatorio.',
             'titulo.max' => 'El título no puede superar los 200 caracteres.',
             'isbn.required' => 'El ISBN es obligatorio.',
@@ -51,5 +58,11 @@ class UpdateLibroRequest extends FormRequest
             'disciplina.required' => 'Seleccione una disciplina.',
             'disciplina.in' => 'La disciplina seleccionada no es válida.',
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->prepararDatosDeCatalogo();
+        $this->merge(['quitar_portada' => $this->boolean('quitar_portada')]);
     }
 }

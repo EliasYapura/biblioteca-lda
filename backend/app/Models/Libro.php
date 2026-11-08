@@ -7,7 +7,10 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class Libro extends Model
 {
@@ -18,6 +21,16 @@ class Libro extends Model
         'Derecho', 'Ciencias Sociales', 'Literatura', 'Historia', 'Filosofía', 'Biología', 'Medicina',
         'Arquitectura', 'Arte', 'Educación', 'Psicología', 'Otro',
     ];
+
+    /**
+     * Carpeta del disco privado donde se guardan las portadas.
+     */
+    public const CARPETA_PORTADAS = 'portadas';
+
+    /**
+     * Largo de la descripción recortada que muestra el listado del catálogo.
+     */
+    public const LARGO_DESCRIPCION_BREVE = 160;
 
     protected $table = 'libros';
 
@@ -32,6 +45,8 @@ class Libro extends Model
         'edicion',
         'editorial',
         'disciplina',
+        'descripcion',
+        'destacado',
         'cantidad_ejemplares',
     ];
 
@@ -40,6 +55,7 @@ class Libro extends Model
         return [
             'cantidad_ejemplares' => 'integer',
             'activo' => 'boolean',
+            'destacado' => 'boolean',
             'fecha_alta' => 'datetime',
         ];
     }
@@ -82,6 +98,89 @@ class Libro extends Model
     public function scopeConDisponibles(Builder $query): Builder
     {
         return $query->withCount(['ejemplares as disponibles_count' => fn (Builder $q) => $q->disponibles()]);
+    }
+
+    /**
+     * Libros con al menos un ejemplar disponible.
+     */
+    public function scopeConEjemplaresDisponibles(Builder $query): Builder
+    {
+        return $query->whereHas('ejemplares', fn (Builder $q) => $q->disponibles());
+    }
+
+    /**
+     * Novedades: dados de alta dentro de los últimos `$dias` días (criterio en Configuracion).
+     */
+    public function scopeNovedades(Builder $query, int $dias): Builder
+    {
+        return $query->where('fecha_alta', '>=', now()->subDays($dias));
+    }
+
+    public function scopeDestacados(Builder $query): Builder
+    {
+        return $query->where('destacado', true);
+    }
+
+    // ====================================
+    // CATÁLOGO
+    // ====================================
+
+    public function esNovedad(int $dias): bool
+    {
+        return $this->fecha_alta !== null && $this->fecha_alta->greaterThanOrEqualTo(now()->subDays($dias));
+    }
+
+    /**
+     * Descripción recortada para el listado, sin cortar palabras.
+     */
+    public function descripcionBreve(): ?string
+    {
+        if ($this->descripcion === null || trim($this->descripcion) === '') {
+            return null;
+        }
+
+        return Str::limit(Str::squish($this->descripcion), self::LARGO_DESCRIPCION_BREVE, '…', preserveWords: true);
+    }
+
+    public function rutaPortada(): ?string
+    {
+        return $this->portada ? self::CARPETA_PORTADAS.'/'.$this->portada : null;
+    }
+
+    public function tienePortada(): bool
+    {
+        $ruta = $this->rutaPortada();
+
+        return $ruta !== null && Storage::disk('local')->exists($ruta);
+    }
+
+    /**
+     * Reemplaza la portada y borra el archivo anterior.
+     *
+     * El nombre lleva un sufijo aleatorio: cambia con cada portada nueva, así la
+     * dirección de la imagen cambia también y ningún cliente sigue mostrando la vieja.
+     */
+    public function guardarPortada(UploadedFile $archivo): void
+    {
+        $anterior = $this->rutaPortada();
+
+        $nombre = $this->id_libro.'_'.Str::lower(Str::random(12)).'.'.$archivo->extension();
+        $archivo->storeAs(self::CARPETA_PORTADAS, $nombre, 'local');
+
+        $this->forceFill(['portada' => $nombre])->save();
+
+        if ($anterior !== null) {
+            Storage::disk('local')->delete($anterior);
+        }
+    }
+
+    public function quitarPortada(): void
+    {
+        if ($ruta = $this->rutaPortada()) {
+            Storage::disk('local')->delete($ruta);
+        }
+
+        $this->forceFill(['portada' => null])->save();
     }
 
     // ====================================

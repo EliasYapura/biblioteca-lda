@@ -17,7 +17,7 @@
             <h5 class="mb-0">{{ $libro->titulo }}</h5>
         </div>
         <div class="card-body">
-            <form method="POST" action="{{ route('libros.update', $libro) }}">
+            <form method="POST" action="{{ route('libros.update', $libro) }}" enctype="multipart/form-data">
                 @csrf
                 @method('PUT')
 
