@@ -8,6 +8,7 @@ import 'package:biblioteca_movil/datos/local/sesion_repositorio_local.dart';
 import 'package:biblioteca_movil/datos/modelos/ejemplar.dart';
 import 'package:biblioteca_movil/datos/modelos/prestamo.dart';
 import 'package:biblioteca_movil/datos/modelos/reserva.dart';
+import 'package:biblioteca_movil/datos/modelos/solicitud_renovacion.dart';
 import 'package:biblioteca_movil/datos/repositorios/catalogo_repositorio.dart';
 import 'package:biblioteca_movil/datos/repositorios/excepciones.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -477,22 +478,50 @@ void main() {
       expect(activos.first.prestamo.idPrestamo, 500);
     });
 
-    test('renovar mueve el vencimiento y lo marca como renovado', () async {
+    test('solicitar la renovación no renueva el préstamo', () async {
       final original = prestamoDelSocioEnSesion(
         idPrestamo: 501,
         idEjemplar: 12,
       );
 
-      final renovado = await prestamos.renovar(original.idPrestamo);
+      final solicitud = await prestamos.solicitarRenovacion(
+        original.idPrestamo,
+      );
 
-      expect(renovado.prestamo.renovado, isTrue);
+      expect(solicitud.estado, EstadoSolicitud.pendiente);
+
+      // Lo esencial de la corrección: el préstamo queda igual hasta que la
+      // biblioteca apruebe el pedido.
+      final activos = await prestamos.activos();
+      final despues = activos
+          .firstWhere((p) => p.prestamo.idPrestamo == original.idPrestamo)
+          .prestamo;
+
+      expect(despues.renovado, isFalse);
+      expect(despues.fechaVencimiento, original.fechaVencimiento);
+    });
+
+    test('el préstamo queda marcado con su solicitud pendiente', () async {
+      prestamoDelSocioEnSesion(idPrestamo: 505, idEjemplar: 12);
+
+      await prestamos.solicitarRenovacion(505);
+
+      final item = (await prestamos.activos()).single;
+      expect(item.tieneSolicitudPendiente, isTrue);
+      expect(item.solicitud!.idPrestamo, 505);
+    });
+
+    test('no se puede pedir dos veces el mismo préstamo', () async {
+      prestamoDelSocioEnSesion(idPrestamo: 506, idEjemplar: 12);
+      await prestamos.solicitarRenovacion(506);
+
       expect(
-        renovado.prestamo.fechaVencimiento.isAfter(original.fechaVencimiento),
-        isTrue,
+        () => prestamos.solicitarRenovacion(506),
+        throwsA(isA<ReglaNegocioExcepcion>()),
       );
     });
 
-    test('un préstamo ya renovado no se puede renovar otra vez', () async {
+    test('un préstamo ya renovado no se puede solicitar', () async {
       final yaRenovado = prestamoDelSocioEnSesion(
         idPrestamo: 502,
         idEjemplar: 12,
@@ -500,15 +529,15 @@ void main() {
       );
 
       expect(
-        () => prestamos.renovar(yaRenovado.idPrestamo),
+        () => prestamos.solicitarRenovacion(yaRenovado.idPrestamo),
         throwsA(isA<ReglaNegocioExcepcion>()),
       );
     });
 
-    test('no se puede renovar un préstamo de otro socio', () async {
+    test('no se puede solicitar sobre el préstamo de otro socio', () async {
       // El préstamo 1 pertenece al socio 1.
       expect(
-        () => prestamos.renovar(1),
+        () => prestamos.solicitarRenovacion(1),
         throwsA(isA<NoEncontradoExcepcion>()),
       );
     });

@@ -69,8 +69,8 @@ class _Activos extends ConsumerWidget {
               item: item,
               motivoNoRenovable: socio == null
                   ? 'No hay una sesión abierta.'
-                  : ReglasBiblioteca.motivoNoRenovable(
-                      prestamo: item.prestamo,
+                  : ReglasBiblioteca.motivoNoPuedeSolicitarRenovacion(
+                      item: item,
                       socio: socio,
                       prestamosDelSocio: value
                           .map((d) => d.prestamo)

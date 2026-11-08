@@ -4,6 +4,7 @@ import '../modelos/libro.dart';
 import '../modelos/prestamo.dart';
 import '../modelos/reserva.dart';
 import '../modelos/socio.dart';
+import '../modelos/solicitud_renovacion.dart';
 import '../modelos/usuario.dart';
 
 /// Base de datos en memoria con datos ficticios de demostración (RNF-06).
@@ -27,6 +28,7 @@ class BaseLocal {
     required this.ejemplares,
     required this.prestamos,
     required this.reservas,
+    required this.solicitudes,
   });
 
   final List<Socio> socios;
@@ -35,14 +37,18 @@ class BaseLocal {
   final List<Ejemplar> ejemplares;
   final List<Prestamo> prestamos;
   final List<Reserva> reservas;
+  final List<SolicitudRenovacion> solicitudes;
 
   /// Identificadores siguientes, para las altas que haga el socio en la demostración.
   int _proximoIdReserva = 100;
   int _proximoIdUsuario = 100;
+  int _proximoIdSolicitud = 100;
 
   int nuevoIdReserva() => _proximoIdReserva++;
 
   int nuevoIdUsuario() => _proximoIdUsuario++;
+
+  int nuevoIdSolicitud() => _proximoIdSolicitud++;
 
   // --- Búsquedas de apoyo -------------------------------------------------------
 
@@ -72,6 +78,9 @@ class BaseLocal {
 
   List<Reserva> reservasDeSocio(int idSocio) =>
       reservas.where((r) => r.idSocio == idSocio).toList();
+
+  List<SolicitudRenovacion> solicitudesDeSocio(int idSocio) =>
+      solicitudes.where((s) => s.idSocio == idSocio).toList();
 
   /// Reemplaza un ejemplar por su versión modificada.
   void actualizarEjemplar(Ejemplar ejemplar) {
@@ -141,7 +150,28 @@ class BaseLocal {
         tipo: TipoSocio.alumno,
         carrerasOMaterias: 'Ingeniería Química',
         sancionado: true,
+        sancionesAcumuladas: 1,
         fechaAlta: hoyCero.subtract(const Duration(days: 260)),
+      ),
+      // Socio suspendido: acumuló el tope de sanciones. Sirve para demostrar que la
+      // cuenta sigue accesible pero sin poder operar, y que la suspensión tiene fecha
+      // de fin.
+      Socio(
+        idSocio: 4,
+        apellido: 'Luna',
+        nombres: 'Diego Alberto',
+        dni: '38555444',
+        domicilio: 'Barrio Rotario, casa 12',
+        localidad: 'Caleta Olivia',
+        provincia: 'Santa Cruz',
+        telefono: '297 400 7788',
+        correo: 'diego.luna@ejemplo.test',
+        tipo: TipoSocio.alumno,
+        carrerasOMaterias: 'Ingeniería en Sistemas',
+        sancionado: true,
+        sancionesAcumuladas: 3,
+        suspendidoHasta: hoyCero.add(const Duration(days: 18)),
+        fechaAlta: hoyCero.subtract(const Duration(days: 640)),
       ),
     ];
 
@@ -168,6 +198,13 @@ class BaseLocal {
         nombreUsuario: 'admin',
         rol: RolUsuario.administrador,
         fechaCreacion: hoyCero.subtract(const Duration(days: 1000)),
+      ),
+      Usuario(
+        idUsuario: 4,
+        nombreUsuario: 'dluna',
+        rol: RolUsuario.socio,
+        idSocio: 4,
+        fechaCreacion: hoyCero.subtract(const Duration(days: 630)),
       ),
     ];
 
@@ -424,6 +461,21 @@ class BaseLocal {
       ),
     );
 
+    // Solicitud ya resuelta, para que el socio vea cómo se informa la respuesta de la
+    // biblioteca cuando rechaza un pedido.
+    final solicitudes = <SolicitudRenovacion>[
+      SolicitudRenovacion(
+        idSolicitud: 1,
+        idPrestamo: 3,
+        idSocio: 1,
+        fechaSolicitud: hoyCero.subtract(const Duration(days: 56)),
+        estado: EstadoSolicitud.rechazada,
+        fechaResolucion: hoyCero.subtract(const Duration(days: 55)),
+        motivoResolucion:
+            'El ejemplar tenía una reserva pendiente de otro socio.',
+      ),
+    ];
+
     final base = BaseLocal._(
       socios: socios,
       usuarios: usuarios,
@@ -431,6 +483,7 @@ class BaseLocal {
       ejemplares: ejemplares,
       prestamos: prestamos,
       reservas: reservas,
+      solicitudes: solicitudes,
     );
 
     // Los ejemplares con préstamo activo no están disponibles.

@@ -5,6 +5,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../core/formato/fechas.dart';
 import '../../../core/reglas/dias_habiles.dart';
+import '../../../core/reglas/reglas_biblioteca.dart';
 import '../../../core/router/rutas.dart';
 import '../../../core/tema/tema_app.dart';
 import '../../../core/tema/tema_estado.dart';
@@ -69,14 +70,37 @@ class _Contenido extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (resumen.sancionado)
+        if (resumen.suspendido)
           _Aviso(
             icono: LucideIcons.ban,
             color: colores.problema,
-            titulo: 'Tenés una sanción activa',
+            titulo: 'Tu cuenta está suspendida',
             detalle:
-                'No podés pedir ni reservar libros hasta que la biblioteca '
-                'la levante.',
+                'Acumulaste ${ReglasBiblioteca.sancionesParaSuspender} '
+                'sanciones. Hasta el '
+                '${Fechas.corta(resumen.suspendidoHasta!)} no podés pedir, '
+                'reservar ni renovar.',
+          )
+        else if (resumen.sancionado)
+          _Aviso(
+            icono: LucideIcons.triangleAlert,
+            color: colores.atencion,
+            titulo:
+                'Tenés ${resumen.sancionesAcumuladas} de '
+                '${ReglasBiblioteca.sancionesParaSuspender} sanciones',
+            detalle:
+                'No podés pedir ni reservar libros. Al llegar a '
+                '${ReglasBiblioteca.sancionesParaSuspender} la cuenta queda '
+                'suspendida por un tiempo.',
+          ),
+        for (final item in resumen.renovacionesPendientes)
+          _Aviso(
+            icono: LucideIcons.clock,
+            color: colores.atencion,
+            titulo: 'Renovación en trámite',
+            detalle:
+                'Pediste renovar ${item.libro.titulo}. La biblioteca todavía '
+                'no resolvió el pedido.',
           ),
         if (resumen.tieneVencidos)
           _Aviso(

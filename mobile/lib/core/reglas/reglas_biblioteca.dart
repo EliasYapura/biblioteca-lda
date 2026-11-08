@@ -2,6 +2,7 @@ import '../../datos/modelos/ejemplar.dart';
 import '../../datos/modelos/prestamo.dart';
 import '../../datos/modelos/reserva.dart';
 import '../../datos/modelos/socio.dart';
+import '../formato/fechas.dart';
 import 'dias_habiles.dart';
 
 /// Reglas de negocio de la biblioteca que la aplicación necesita conocer.
@@ -21,6 +22,13 @@ class ReglasBiblioteca {
   /// Máximo de libros que un socio puede tener prestados simultáneamente.
   static const int maximoPrestamosActivos = 3;
 
+  /// Sanciones vigentes que hacen falta para que la cuenta quede suspendida.
+  ///
+  /// La duración de la suspensión la define la administración desde el sistema web, así
+  /// que acá no se replica: la aplicación sólo muestra la fecha de fin que le informa
+  /// el servidor.
+  static const int sancionesParaSuspender = 3;
+
   /// Motivos por los que el socio no puede pedir prestado el ejemplar.
   ///
   /// Lista vacía significa que la operación está permitida. Espejo de
@@ -35,7 +43,9 @@ class ReglasBiblioteca {
 
     return [
       if (!socio.activo) 'El socio está dado de baja.',
-      if (socio.sancionado)
+      if (socio.suspensionVigente(momento))
+        _mensajeSuspension(socio)
+      else if (socio.sancionado)
         'El socio está sancionado y no puede realizar préstamos.',
       if (activos.length >= maximoPrestamosActivos)
         'Ya tiene $maximoPrestamosActivos libros prestados (límite máximo).',
@@ -69,7 +79,9 @@ class ReglasBiblioteca {
 
     return [
       if (!socio.activo) 'El socio está dado de baja.',
-      if (socio.sancionado)
+      if (socio.suspensionVigente(momento))
+        _mensajeSuspension(socio)
+      else if (socio.sancionado)
         'El socio está sancionado y no puede realizar reservas.',
       if (activos.any((p) => p.estaVencido(momento)))
         'Tiene préstamos vencidos sin devolver.',
@@ -106,6 +118,9 @@ class ReglasBiblioteca {
     if (prestamo.estaVencido(momento)) {
       return 'El préstamo está vencido, no se puede renovar.';
     }
+    if (socio.suspensionVigente(momento)) {
+      return _mensajeSuspension(socio);
+    }
     if (socio.sancionado) {
       return 'Está sancionado y no puede renovar préstamos.';
     }
@@ -116,9 +131,41 @@ class ReglasBiblioteca {
     return null;
   }
 
+  /// Motivo por el que el socio no puede **pedir** la renovación, o `null` si puede.
+  ///
+  /// Desde la aplicación la renovación no se aplica sola: queda una solicitud que
+  /// resuelve la biblioteca. Además de las condiciones de la renovación en sí, no se
+  /// puede pedir dos veces lo mismo mientras haya un pedido sin resolver.
+  static String? motivoNoPuedeSolicitarRenovacion({
+    required PrestamoDetallado item,
+    required Socio socio,
+    required List<Prestamo> prestamosDelSocio,
+    DateTime? momento,
+  }) {
+    if (item.tieneSolicitudPendiente) {
+      return 'Ya pediste la renovación de este préstamo. La biblioteca la está '
+          'revisando.';
+    }
+
+    return motivoNoRenovable(
+      prestamo: item.prestamo,
+      socio: socio,
+      prestamosDelSocio: prestamosDelSocio,
+      momento: momento,
+    );
+  }
+
   /// Nueva fecha de vencimiento que tendría el préstamo al renovarse hoy.
+  ///
+  /// Es orientativa: el plazo lo cuenta el servidor desde que aprueba la solicitud, no
+  /// desde que el socio la pide.
   static DateTime vencimientoAlRenovar([DateTime? momento]) =>
       DiasHabiles.calcularFechaVencimiento(momento ?? DateTime.now());
+
+  /// Texto único para la suspensión, con su fecha de fin.
+  static String _mensajeSuspension(Socio socio) =>
+      'Tu cuenta está suspendida hasta el '
+      '${Fechas.corta(socio.suspendidoHasta!)}.';
 
   /// Motivo por el que la reserva no se puede cancelar, o `null` si sí se puede.
   static String? motivoNoCancelable(Reserva reserva) {

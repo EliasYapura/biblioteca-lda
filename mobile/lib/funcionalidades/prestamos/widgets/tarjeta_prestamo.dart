@@ -35,16 +35,18 @@ class TarjetaPrestamo extends ConsumerStatefulWidget {
 class _TarjetaPrestamoState extends ConsumerState<TarjetaPrestamo> {
   bool _enviando = false;
 
-  Future<void> _confirmarYRenovar() async {
+  Future<void> _confirmarYSolicitar() async {
     final nuevaFecha = ReglasBiblioteca.vencimientoAlRenovar();
 
     final confirmado = await showShadDialog<bool>(
       context: context,
       builder: (context) => DialogoBiblioteca(
-        titulo: const Text('Renovar préstamo'),
+        titulo: const Text('Solicitar renovación'),
         descripcion: Text(
           '${widget.item.libro.titulo}\n\n'
-          'El nuevo vencimiento será el ${Fechas.completa(nuevaFecha)}. '
+          'La biblioteca tiene que aprobar la renovación: el préstamo no cambia '
+          'hasta que la resuelvan. Si la aprueban hoy, el nuevo vencimiento '
+          'sería el ${Fechas.completa(nuevaFecha)}.\n\n'
           'Un préstamo se puede renovar una sola vez.',
         ),
         acciones: [
@@ -54,7 +56,7 @@ class _TarjetaPrestamoState extends ConsumerState<TarjetaPrestamo> {
           ),
           ShadButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Renovar'),
+            child: const Text('Solicitar'),
           ),
         ],
       ),
@@ -65,19 +67,18 @@ class _TarjetaPrestamoState extends ConsumerState<TarjetaPrestamo> {
     setState(() => _enviando = true);
 
     try {
-      final renovado = await ref
+      await ref
           .read(prestamoRepositorioProvider)
-          .renovar(widget.item.prestamo.idPrestamo);
+          .solicitarRenovacion(widget.item.prestamo.idPrestamo);
 
       if (!mounted) return;
 
       ref.refrescarCuenta();
       ShadToaster.of(context).show(
-        ShadToast(
-          title: const Text('Préstamo renovado'),
+        const ShadToast(
+          title: Text('Solicitud enviada'),
           description: Text(
-            'Nuevo vencimiento: '
-            '${Fechas.completa(renovado.prestamo.fechaVencimiento)}',
+            'La biblioteca la va a revisar. Vas a ver la respuesta acá mismo.',
           ),
         ),
       );
@@ -85,7 +86,7 @@ class _TarjetaPrestamoState extends ConsumerState<TarjetaPrestamo> {
       if (!mounted) return;
       ShadToaster.of(context).show(
         ShadToast.destructive(
-          title: const Text('No se pudo renovar'),
+          title: const Text('No se pudo solicitar'),
           description: Text(e.mensaje),
         ),
       );
@@ -144,12 +145,23 @@ class _TarjetaPrestamoState extends ConsumerState<TarjetaPrestamo> {
                 ),
                 if (prestamo.renovado)
                   const ShadBadge.secondary(child: Text('Ya renovado')),
+                if (widget.item.tieneSolicitudPendiente)
+                  const ShadBadge(child: Text('Renovación solicitada')),
               ],
             ),
+
+            // Respuesta de la biblioteca a un pedido ya resuelto.
+            if (widget.item.solicitud case final solicitud?
+                when solicitud.fueRechazada &&
+                    (solicitud.motivoResolucion?.isNotEmpty ?? false)) ...[
+              const SizedBox(height: 10),
+              _RespuestaBiblioteca(motivo: solicitud.motivoResolucion!),
+            ],
+
             const SizedBox(height: 12),
             if (widget.motivoNoRenovable == null)
               ShadButton.outline(
-                onPressed: _enviando ? null : _confirmarYRenovar,
+                onPressed: _enviando ? null : _confirmarYSolicitar,
                 leading: _enviando
                     ? null
                     : const Icon(LucideIcons.refreshCw, size: 15),
@@ -159,14 +171,16 @@ class _TarjetaPrestamoState extends ConsumerState<TarjetaPrestamo> {
                         width: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Renovar préstamo'),
+                    : const Text('Solicitar renovación'),
               )
             else
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(
-                    LucideIcons.info,
+                    widget.item.tieneSolicitudPendiente
+                        ? LucideIcons.clock
+                        : LucideIcons.info,
                     size: 15,
                     color: tema.colorScheme.mutedForeground,
                   ),
@@ -181,6 +195,53 @@ class _TarjetaPrestamoState extends ConsumerState<TarjetaPrestamo> {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Motivo con el que la biblioteca rechazó una renovación.
+///
+/// Se muestra en la tarjeta del préstamo y no en una pantalla aparte: la respuesta sólo
+/// tiene sentido al lado del libro al que corresponde.
+class _RespuestaBiblioteca extends StatelessWidget {
+  const _RespuestaBiblioteca({required this.motivo});
+
+  final String motivo;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = ShadTheme.of(context);
+    final colores = ColoresEstado.de(context);
+
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: colores.fondoDe(colores.problema),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(LucideIcons.circleAlert, size: 15, color: colores.problema),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Renovación rechazada',
+                  style: tema.textTheme.small.copyWith(
+                    color: colores.problema,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(motivo, style: tema.textTheme.small),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

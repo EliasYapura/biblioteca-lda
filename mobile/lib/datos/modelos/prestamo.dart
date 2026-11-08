@@ -1,6 +1,7 @@
 import '../../core/reglas/dias_habiles.dart';
 import 'ejemplar.dart';
 import 'libro.dart';
+import 'solicitud_renovacion.dart';
 
 /// Estado de un préstamo. Espejo del enum `prestamos.estado` del backend.
 enum EstadoPrestamo {
@@ -99,9 +100,16 @@ class PrestamoDetallado {
     required this.prestamo,
     required this.ejemplar,
     required this.libro,
+    this.solicitud,
   });
 
   final Prestamo prestamo;
   final Ejemplar ejemplar;
   final Libro libro;
+
+  /// Última solicitud de renovación del préstamo, si el socio pidió alguna.
+  final SolicitudRenovacion? solicitud;
+
+  /// Hay un pedido esperando que la biblioteca lo resuelva.
+  bool get tieneSolicitudPendiente => solicitud?.estaPendiente ?? false;
 }

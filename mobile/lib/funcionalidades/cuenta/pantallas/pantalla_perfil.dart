@@ -9,7 +9,9 @@ import '../../../core/notificaciones/planificador_avisos.dart';
 import '../../../core/router/rutas.dart';
 import '../../../core/tema/tema_app.dart';
 import '../../../core/tema/tema_estado.dart';
+import '../../../core/reglas/reglas_biblioteca.dart';
 import '../../../core/widgets/pagina.dart';
+import '../../../datos/modelos/socio.dart';
 import '../../acceso/estado/sesion_estado.dart';
 
 /// Perfil del socio y estado de su sanción (RF-17).
@@ -19,7 +21,6 @@ class PantallaPerfil extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tema = ShadTheme.of(context);
-    final colores = ColoresEstado.de(context);
     final sesion = ref.watch(sesionProvider);
 
     if (sesion == null) return const SizedBox.shrink();
@@ -70,62 +71,7 @@ class PantallaPerfil extends ConsumerWidget {
           const SizedBox(height: 12),
 
           // Estado de sanción: es el dato que define si puede operar.
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: colores.fondoDe(
-                socio.sancionado ? colores.problema : colores.correcto,
-              ),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color:
-                    (socio.sancionado ? colores.problema : colores.correcto)
-                        .withValues(alpha: 0.35),
-              ),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  socio.sancionado
-                      ? LucideIcons.ban
-                      : LucideIcons.circleCheck,
-                  size: 18,
-                  color: socio.sancionado
-                      ? colores.problema
-                      : colores.correcto,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        socio.sancionado
-                            ? 'Tenés una sanción activa'
-                            : 'Sin sanciones',
-                        style: tema.textTheme.small.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: socio.sancionado
-                              ? colores.problema
-                              : colores.correcto,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        socio.sancionado
-                            ? 'No podés pedir ni reservar libros. La sanción '
-                                  'la levanta el personal de la biblioteca.'
-                            : 'Podés pedir prestados y reservar libros con '
-                                  'normalidad.',
-                        style: tema.textTheme.small,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+          _EstadoDeLaCuenta(socio: socio),
           const SizedBox(height: 12),
 
           ShadCard(
@@ -232,6 +178,119 @@ class PantallaPerfil extends ConsumerWidget {
     ThemeMode.light => 'Claro',
     ThemeMode.dark => 'Oscuro',
   };
+}
+
+/// Estado de la cuenta: sin sanciones, sancionada o suspendida.
+///
+/// Las sanciones se acumulan y al llegar al tope la cuenta queda suspendida por un
+/// plazo que define la biblioteca. Mientras dura, el socio puede entrar y consultar
+/// —tiene libros que devolver— pero no puede pedir, reservar ni renovar.
+class _EstadoDeLaCuenta extends StatelessWidget {
+  const _EstadoDeLaCuenta({required this.socio});
+
+  final Socio socio;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = ShadTheme.of(context);
+    final colores = ColoresEstado.de(context);
+
+    final suspendido = socio.suspensionVigente();
+    final sanciones = socio.sancionesVigentes();
+
+    final (color, icono, titulo, detalle) = switch (socio) {
+      _ when suspendido => (
+        colores.problema,
+        LucideIcons.ban,
+        'Cuenta suspendida',
+        'Acumulaste ${ReglasBiblioteca.sancionesParaSuspender} sanciones. '
+            'Hasta el ${Fechas.corta(socio.suspendidoHasta!)} no podés pedir, '
+            'reservar ni renovar. Faltan '
+            '${socio.diasDeSuspensionRestantes()} día(s).',
+      ),
+      _ when socio.sancionado => (
+        colores.atencion,
+        LucideIcons.triangleAlert,
+        'Tenés $sanciones de ${ReglasBiblioteca.sancionesParaSuspender} '
+            'sanciones',
+        'No podés pedir ni reservar libros. Al llegar a '
+            '${ReglasBiblioteca.sancionesParaSuspender} la cuenta queda '
+            'suspendida por un tiempo.',
+      ),
+      _ => (
+        colores.correcto,
+        LucideIcons.circleCheck,
+        'Sin sanciones',
+        'Podés pedir prestados y reservar libros con normalidad.',
+      ),
+    };
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: colores.fondoDe(color),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icono, size: 18, color: color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  titulo,
+                  style: tema.textTheme.small.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(detalle, style: tema.textTheme.small),
+                if (!suspendido && socio.sancionado) ...[
+                  const SizedBox(height: 8),
+                  _BarraDeSanciones(sanciones: sanciones, color: color),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Las sanciones acumuladas, de un vistazo.
+class _BarraDeSanciones extends StatelessWidget {
+  const _BarraDeSanciones({required this.sanciones, required this.color});
+
+  final int sanciones;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = ShadTheme.of(context);
+    final tope = ReglasBiblioteca.sancionesParaSuspender;
+
+    return Row(
+      children: [
+        for (var i = 0; i < tope; i++)
+          Expanded(
+            child: Container(
+              height: 6,
+              margin: EdgeInsets.only(right: i == tope - 1 ? 0 : 6),
+              decoration: BoxDecoration(
+                color: i < sanciones ? color : tema.colorScheme.muted,
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 /// Activa o desactiva los avisos de vencimiento (RF-13).

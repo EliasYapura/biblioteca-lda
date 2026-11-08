@@ -42,7 +42,8 @@ partir del día en que se ejecuta, para que el escenario siempre tenga sentido.
 |---|---|---|---|
 | Ramírez, Lucía Belén | 41222333 | `lramirez` | Préstamos activos, uno renovable y uno ya renovado, e historial |
 | Quiroga, Martín Ezequiel | 29888777 | sin cuenta | El registro: es el DNI con el que se puede crear una cuenta |
-| Sosa, Camila | 43111999 | `csosa` | Socio sancionado: los impedimentos para pedir y reservar |
+| Sosa, Camila | 43111999 | `csosa` | Socio con 1 de 3 sanciones: los impedimentos para pedir y reservar |
+| Luna, Diego Alberto | 38555444 | `dluna` | Cuenta suspendida por acumular 3 sanciones: entra y consulta, pero no puede operar, y ve hasta cuándo |
 | — | — | `admin` | Que la aplicación es sólo para socios: con la clave correcta, el personal igual queda afuera y se le explica por qué |
 
 Todas usan la clave que se pasa en `CLAVE_DEMO`.
@@ -53,12 +54,13 @@ Todas usan la clave que se pasa en `CLAVE_DEMO`.
 flutter test
 ```
 
-Son 96 pruebas, repartidas en seis archivos:
+Son 117 pruebas, repartidas en siete archivos:
 
 | Archivo | Qué cubre |
 |---|---|
 | `test/dias_habiles_test.dart` | El cálculo de 7 días hábiles, el vencimiento a las 18:00 y los días de retraso |
 | `test/reglas_biblioteca_test.dart` | Límite de 3 préstamos, renovación única, impedimentos de reserva y cancelación |
+| `test/suspension_test.dart` | Sanciones acumuladas, suspensión temporal y solicitud de renovación |
 | `test/planificador_avisos_test.dart` | Qué avisos de vencimiento corresponden, cuándo y con qué texto |
 | `test/sincronizador_avisos_test.dart` | Que los avisos se programen, se cancelen al cerrar sesión y no se dupliquen |
 | `test/repositorios_local_test.dart` | La capa de datos: registro, ingreso, catálogo, reservas, renovación y aislamiento entre socios |

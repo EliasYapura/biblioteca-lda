@@ -1,6 +1,7 @@
 import '../../core/reglas/reglas_biblioteca.dart';
 import '../modelos/prestamo.dart';
 import '../modelos/socio.dart';
+import '../modelos/solicitud_renovacion.dart';
 import '../repositorios/excepciones.dart';
 import '../repositorios/prestamo_repositorio.dart';
 import '../repositorios/sesion_repositorio.dart';
@@ -37,7 +38,15 @@ class PrestamoRepositorioLocal implements PrestamoRepositorio {
   }
 
   @override
-  Future<PrestamoDetallado> renovar(int idPrestamo) async {
+  Future<List<SolicitudRenovacion>> solicitudes() async {
+    await DemoraSimulada.breve();
+
+    return _miasSolicitudes()
+      ..sort((a, b) => b.fechaSolicitud.compareTo(a.fechaSolicitud));
+  }
+
+  @override
+  Future<SolicitudRenovacion> solicitarRenovacion(int idPrestamo) async {
     await DemoraSimulada.escritura();
 
     final socio = _socioActual();
@@ -49,8 +58,8 @@ class PrestamoRepositorioLocal implements PrestamoRepositorio {
       throw const NoEncontradoExcepcion('El préstamo no existe.');
     }
 
-    final motivo = ReglasBiblioteca.motivoNoRenovable(
-      prestamo: prestamo,
+    final motivo = ReglasBiblioteca.motivoNoPuedeSolicitarRenovacion(
+      item: _detallar(prestamo),
       socio: socio,
       prestamosDelSocio: _mios(),
     );
@@ -59,17 +68,25 @@ class PrestamoRepositorioLocal implements PrestamoRepositorio {
       throw ReglaNegocioExcepcion.unica(motivo);
     }
 
-    final renovado = prestamo.copiarCon(
-      fechaVencimiento: ReglasBiblioteca.vencimientoAlRenovar(),
-      renovado: true,
+    final solicitud = SolicitudRenovacion(
+      idSolicitud: _base.nuevoIdSolicitud(),
+      idPrestamo: idPrestamo,
+      idSocio: socio.idSocio,
+      fechaSolicitud: DateTime.now(),
+      estado: EstadoSolicitud.pendiente,
     );
 
-    _base.actualizarPrestamo(renovado);
+    _base.solicitudes.add(solicitud);
 
-    return _detallar(renovado);
+    // El préstamo no se toca: la renovación ocurre recién cuando la biblioteca
+    // aprueba la solicitud desde el sistema web.
+    return solicitud;
   }
 
   List<Prestamo> _mios() => _base.prestamosDeSocio(_socioActual().idSocio);
+
+  List<SolicitudRenovacion> _miasSolicitudes() =>
+      _base.solicitudesDeSocio(_socioActual().idSocio);
 
   Socio _socioActual() {
     final sesion = _sesion.sesionActual;
@@ -83,10 +100,17 @@ class PrestamoRepositorioLocal implements PrestamoRepositorio {
   PrestamoDetallado _detallar(Prestamo prestamo) {
     final ejemplar = _base.ejemplarPorId(prestamo.idEjemplar)!;
 
+    final solicitudes =
+        _base.solicitudes
+            .where((s) => s.idPrestamo == prestamo.idPrestamo)
+            .toList()
+          ..sort((a, b) => b.fechaSolicitud.compareTo(a.fechaSolicitud));
+
     return PrestamoDetallado(
       prestamo: prestamo,
       ejemplar: ejemplar,
       libro: _base.libroPorId(ejemplar.idLibro)!,
+      solicitud: solicitudes.firstOrNull,
     );
   }
 }

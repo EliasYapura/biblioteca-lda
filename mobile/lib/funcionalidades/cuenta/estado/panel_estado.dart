@@ -4,6 +4,7 @@ import '../../../core/reglas/reglas_biblioteca.dart';
 import '../../../datos/modelos/libro.dart';
 import '../../../datos/modelos/prestamo.dart';
 import '../../../datos/modelos/reserva.dart';
+import '../../../datos/modelos/socio.dart';
 import '../../acceso/estado/sesion_estado.dart';
 import '../../catalogo/estado/catalogo_estado.dart';
 import '../../prestamos/estado/prestamos_estado.dart';
@@ -20,12 +21,26 @@ class ResumenCuenta {
     required this.reservasPendientes,
     required this.novedades,
     required this.sancionado,
+    this.socio,
   });
 
   final List<PrestamoDetallado> prestamosActivos;
   final List<ReservaDetallada> reservasPendientes;
   final List<LibroConDisponibilidad> novedades;
   final bool sancionado;
+
+  /// Socio de la sesión, para consultar su suspensión y sus sanciones acumuladas.
+  final Socio? socio;
+
+  bool get suspendido => socio?.suspensionVigente() ?? false;
+
+  DateTime? get suspendidoHasta => socio?.suspendidoHasta;
+
+  int get sancionesAcumuladas => socio?.sancionesVigentes() ?? 0;
+
+  /// Préstamos con una solicitud de renovación esperando respuesta.
+  List<PrestamoDetallado> get renovacionesPendientes =>
+      prestamosActivos.where((p) => p.tieneSolicitudPendiente).toList();
 
   int get cupoUsado => prestamosActivos.length;
 
@@ -49,7 +64,7 @@ class ResumenCuenta {
 
   /// `true` si hay algo que el socio debería atender.
   bool get requiereAtencion =>
-      sancionado || tieneVencidos || retirosAtrasados.isNotEmpty;
+      sancionado || suspendido || tieneVencidos || retirosAtrasados.isNotEmpty;
 }
 
 /// Combina las tres consultas del panel en un solo estado.
@@ -62,7 +77,7 @@ final resumenCuentaProvider = Provider<AsyncValue<ResumenCuenta>>((ref) {
   final prestamos = ref.watch(prestamosActivosProvider);
   final reservas = ref.watch(reservasPendientesProvider);
   final novedades = ref.watch(novedadesProvider);
-  final sancionado = ref.watch(sesionProvider)?.socio.sancionado ?? false;
+  final socio = ref.watch(sesionProvider)?.socio;
 
   for (final consulta in <AsyncValue<Object>>[prestamos, reservas, novedades]) {
     if (consulta.hasError) {
@@ -88,7 +103,8 @@ final resumenCuentaProvider = Provider<AsyncValue<ResumenCuenta>>((ref) {
       prestamosActivos: listaPrestamos,
       reservasPendientes: listaReservas,
       novedades: listaNovedades,
-      sancionado: sancionado,
+      sancionado: socio?.sancionado ?? false,
+      socio: socio,
     ),
   );
 });

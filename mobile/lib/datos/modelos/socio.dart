@@ -32,6 +32,8 @@ class Socio {
     this.carrerasOMaterias,
     this.activo = true,
     this.sancionado = false,
+    this.sancionesAcumuladas = 0,
+    this.suspendidoHasta,
   });
 
   final int idSocio;
@@ -46,8 +48,43 @@ class Socio {
   final TipoSocio tipo;
   final String? carrerasOMaterias;
   final bool activo;
+
+  /// Tiene al menos una sanción vigente sin levantar.
   final bool sancionado;
+
+  /// Sanciones que lleva acumuladas sin levantar. Al llegar al tope, la cuenta queda
+  /// suspendida y el contador vuelve a cero una vez cumplido el plazo.
+  final int sancionesAcumuladas;
+
+  /// Fin de la suspensión. `null` cuando la cuenta no está suspendida.
+  final DateTime? suspendidoHasta;
+
   final DateTime fechaAlta;
+
+  /// `true` si la cuenta está suspendida en este momento.
+  bool suspensionVigente([DateTime? momento]) =>
+      suspendidoHasta != null &&
+      suspendidoHasta!.isAfter(momento ?? DateTime.now());
+
+  /// Sanciones que cuentan hoy. Cero si la suspensión ya se cumplió, porque cumplirla
+  /// salda el contador.
+  int sancionesVigentes([DateTime? momento]) {
+    if (suspendidoHasta != null && !suspensionVigente(momento)) return 0;
+
+    return sancionesAcumuladas;
+  }
+
+  /// Días corridos que faltan para que termine la suspensión. 0 si no está suspendido.
+  int diasDeSuspensionRestantes([DateTime? momento]) {
+    if (!suspensionVigente(momento)) return 0;
+
+    final hoy = momento ?? DateTime.now();
+    final fin = suspendidoHasta!;
+
+    return DateTime(fin.year, fin.month, fin.day)
+        .difference(DateTime(hoy.year, hoy.month, hoy.day))
+        .inDays;
+  }
 
   String get nombreCompleto => '$apellido, $nombres';
 
@@ -59,7 +96,13 @@ class Socio {
     return '$n$a'.toUpperCase();
   }
 
-  Socio copiarCon({bool? sancionado, bool? activo}) => Socio(
+  Socio copiarCon({
+    bool? sancionado,
+    bool? activo,
+    int? sancionesAcumuladas,
+    DateTime? suspendidoHasta,
+    bool limpiarSuspension = false,
+  }) => Socio(
     idSocio: idSocio,
     apellido: apellido,
     nombres: nombres,
@@ -73,6 +116,10 @@ class Socio {
     carrerasOMaterias: carrerasOMaterias,
     activo: activo ?? this.activo,
     sancionado: sancionado ?? this.sancionado,
+    sancionesAcumuladas: sancionesAcumuladas ?? this.sancionesAcumuladas,
+    suspendidoHasta: limpiarSuspension
+        ? null
+        : (suspendidoHasta ?? this.suspendidoHasta),
     fechaAlta: fechaAlta,
   );
 }
