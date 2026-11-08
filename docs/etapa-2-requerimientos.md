@@ -98,10 +98,15 @@ identidad; replicarla sin control desde un teléfono debilitaría el proceso en 
 
 Reglas del registro:
 
-- El DNI debe corresponder a un socio activo. Si no existe, el mensaje es genérico y no revela si el
-  DNI está o no en el sistema.
-- Si el socio ya tiene cuenta, se le indica que use el ingreso o consulte en la biblioteca.
-- La contraseña exige mínimo 6 caracteres, igual que el resto del sistema.
+- El socio se identifica con **dos datos de su ficha: el DNI y el correo** que dejó en la biblioteca.
+  El DNI solo no alcanza porque no es secreto: con él, cualquiera podría crear la cuenta de un socio
+  que todavía no la tiene y ver sus préstamos y su ficha. El correo se compara sin distinguir
+  mayúsculas.
+- Todo rechazo usa el mismo mensaje genérico —DNI inexistente, correo que no coincide, socio dado de
+  baja o con cuenta—, para no revelar quién es socio ni quién ya tiene cuenta.
+- El servidor repite la verificación al crear la cuenta: el primer paso no deja nada guardado.
+- La contraseña exige mínimo 6 caracteres y el usuario sólo minúsculas, números, punto y guiones,
+  igual que el alta de usuarios del sistema web.
 - Nunca se informa el nombre del socio antes de completar el registro.
 
 ### 3.2. Catálogo
@@ -520,16 +525,17 @@ Formato breve, a modo de guía de implementación.
 ### CU-01 · Registrarse
 
 **Actor:** Visitante (socio sin cuenta)
-**Precondición:** Existe un socio activo con ese DNI y sin cuenta asociada
+**Precondición:** Existe un socio activo con ese DNI y ese correo, sin cuenta asociada
 
 1. El visitante abre la aplicación y elige registrarse.
-2. Ingresa su DNI.
-3. La aplicación verifica que corresponda a un socio activo sin cuenta.
+2. Ingresa su DNI y el correo que registró en la biblioteca.
+3. El servidor verifica que correspondan a un socio activo sin cuenta.
 4. El visitante define nombre de usuario y contraseña, y la confirma.
 5. La aplicación crea la cuenta y lo deja en la pantalla de ingreso.
 
-**Alternativas:** si el DNI no corresponde a un socio activo, o el socio ya tiene cuenta, se muestra un
-mensaje genérico que invita a consultar en la biblioteca, sin revelar cuál de los dos casos ocurrió.
+**Alternativas:** si el DNI no corresponde a un socio activo, el correo no coincide o el socio ya tiene
+cuenta, se muestra un mensaje genérico que invita a consultar en la biblioteca, sin revelar cuál de
+los casos ocurrió.
 
 ### CU-02 · Ingresar
 
