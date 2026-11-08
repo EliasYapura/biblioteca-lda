@@ -5,6 +5,12 @@
         'operador' => 'bg-warning text-dark',
         default => 'bg-info',
     };
+
+    // Aviso de solicitudes de renovación esperando resolución. Es la forma en que el
+    // personal se entera de los pedidos que llegan desde la aplicación móvil.
+    $solicitudesPendientes = $usuario->esPersonal()
+        ? \App\Models\SolicitudRenovacion::query()->pendientes()->count()
+        : 0;
 @endphp
 
 <nav class="col-md-3 col-lg-2 d-md-block bg-dark sidebar collapse p-0" style="min-height: 100vh;">
@@ -43,6 +49,14 @@
                     </a>
                 </li>
                 <li class="nav-item">
+                    <a class="nav-link text-light d-flex align-items-center @if (request()->routeIs('solicitudes.*')) active @endif" href="{{ route('solicitudes.index') }}">
+                        <i class="bi bi-arrow-repeat me-2"></i> Renovaciones
+                        @if ($solicitudesPendientes > 0)
+                            <span class="badge bg-warning text-dark ms-auto">{{ $solicitudesPendientes }}</span>
+                        @endif
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link text-light @if (request()->routeIs('informes.*')) active @endif" href="{{ route('informes.index') }}">
                         <i class="bi bi-file-earmark-text me-2"></i> Informes
                     </a>
@@ -53,6 +67,11 @@
                 <li class="nav-item">
                     <a class="nav-link text-light @if (request()->routeIs('usuarios.*')) active @endif" href="{{ route('usuarios.index') }}">
                         <i class="bi bi-person-gear me-2"></i> Usuarios
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link text-light @if (request()->routeIs('configuracion.*')) active @endif" href="{{ route('configuracion.edit') }}">
+                        <i class="bi bi-sliders me-2"></i> Configuración
                     </a>
                 </li>
             @endcan

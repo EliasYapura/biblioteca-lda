@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Exceptions\ReglaNegocioException;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -19,6 +20,11 @@ class Socio extends Model
      * no se exponen públicamente: se sirven por un controlador a usuarios autorizados.
      */
     public const CARPETA_DNI = 'dni';
+
+    /**
+     * Sanciones vigentes que hacen falta para suspender la cuenta.
+     */
+    public const SANCIONES_PARA_SUSPENDER = 3;
 
     protected $table = 'socios';
 
@@ -46,6 +52,8 @@ class Socio extends Model
         return [
             'activo' => 'boolean',
             'sancionado' => 'boolean',
+            'sanciones_acumuladas' => 'integer',
+            'suspendido_hasta' => 'datetime',
             'fecha_alta' => 'datetime',
         ];
     }
@@ -72,6 +80,11 @@ class Socio extends Model
     public function auditoriaSanciones(): HasMany
     {
         return $this->hasMany(AuditoriaSancion::class, 'id_socio', 'id_socio');
+    }
+
+    public function solicitudesRenovacion(): HasMany
+    {
+        return $this->hasMany(SolicitudRenovacion::class, 'id_socio', 'id_socio');
     }
 
     // ====================================
@@ -162,26 +175,154 @@ class Socio extends Model
      * Sanción indefinida por devolución fuera de término (automática, igual que el legacy).
      * Se registra en auditoria_sanciones para poder rastrear el historial.
      */
+    /**
+     * Aplica una sanción y la suma a las acumuladas.
+     *
+     * Al llegar a SANCIONES_PARA_SUSPENDER, la cuenta queda suspendida por la cantidad
+     * de días que define la administración. La suspensión no se levanta a mano: termina
+     * sola al cumplirse el plazo, y entonces el contador vuelve a cero.
+     */
     public function sancionar(int $idUsuario, string $motivo): void
     {
-        $this->forceFill(['sancionado' => true])->save();
+        DB::transaction(function () use ($idUsuario, $motivo) {
+            // Si venía de una suspensión ya cumplida, se salda antes de contar la nueva.
+            $this->regularizarSuspension($idUsuario);
 
-        $this->registrarSancion(AuditoriaSancion::ACCION_APLICADA, $idUsuario, $motivo);
+            $acumuladas = $this->sanciones_acumuladas + 1;
+
+            $this->forceFill([
+                'sancionado' => true,
+                'sanciones_acumuladas' => $acumuladas,
+            ])->save();
+
+            $this->registrarSancion(AuditoriaSancion::ACCION_APLICADA, $idUsuario, $motivo);
+
+            if ($acumuladas >= self::SANCIONES_PARA_SUSPENDER) {
+                $this->suspender($idUsuario);
+            }
+        });
+    }
+
+    /**
+     * Suspende la cuenta por el plazo configurado.
+     */
+    private function suspender(int $idUsuario): void
+    {
+        $dias = Configuracion::diasDeSuspension();
+        $hasta = now()->addDays($dias)->endOfDay();
+
+        $this->forceFill(['suspendido_hasta' => $hasta])->save();
+
+        $this->registrarSancion(
+            AuditoriaSancion::ACCION_SUSPENSION_APLICADA,
+            $idUsuario,
+            "Acumuló {$this->sanciones_acumuladas} sanciones. Cuenta suspendida por "
+                ."{$dias} día(s), hasta el ".$hasta->format('d/m/Y').'.',
+        );
+    }
+
+    /**
+     * Si la suspensión ya se cumplió, la salda: libera la cuenta y pone el contador
+     * de sanciones en cero.
+     *
+     * Se llama desde las operaciones que necesitan el estado al día. Las consultas de
+     * sólo lectura usan [suspensionVigente] y [sancionesVigentes], que no escriben.
+     */
+    public function regularizarSuspension(?int $idUsuario = null): void
+    {
+        if ($this->suspendido_hasta === null || $this->suspensionVigente()) {
+            return;
+        }
+
+        $cumplidaEl = $this->suspendido_hasta;
+
+        $this->forceFill([
+            'suspendido_hasta' => null,
+            'sanciones_acumuladas' => 0,
+            'sancionado' => false,
+        ])->save();
+
+        if ($idUsuario !== null) {
+            $this->registrarSancion(
+                AuditoriaSancion::ACCION_SUSPENSION_CUMPLIDA,
+                $idUsuario,
+                'Cumplió la suspensión vencida el '.$cumplidaEl->format('d/m/Y')
+                    .'. El contador de sanciones vuelve a cero.',
+            );
+        }
+    }
+
+    /**
+     * `true` si la cuenta está suspendida en este momento.
+     */
+    public function suspensionVigente(?CarbonInterface $momento = null): bool
+    {
+        return $this->suspendido_hasta !== null
+            && $this->suspendido_hasta->greaterThan($momento ?? now());
+    }
+
+    /**
+     * Sanciones que cuentan hoy. Cero si la suspensión ya se cumplió, aunque el
+     * contador guardado todavía no se haya saldado.
+     */
+    public function sancionesVigentes(): int
+    {
+        if ($this->suspendido_hasta !== null && ! $this->suspensionVigente()) {
+            return 0;
+        }
+
+        return $this->sanciones_acumuladas;
+    }
+
+    /**
+     * Días que faltan para que termine la suspensión. 0 si no está suspendido.
+     */
+    public function diasDeSuspensionRestantes(): int
+    {
+        if (! $this->suspensionVigente()) {
+            return 0;
+        }
+
+        return (int) ceil(now()->diffInDays($this->suspendido_hasta, absolute: true));
     }
 
     /**
      * Funcionalidad nueva de la Etapa 1: levantar manualmente la sanción.
      */
+    /**
+     * Funcionalidad nueva de la Etapa 1: levantar manualmente la sanción.
+     *
+     * Levantar una sanción significa que no correspondía, así que también la descuenta
+     * de las acumuladas. Si con eso el socio baja del tope, la suspensión que se había
+     * disparado deja de tener efecto: es la salida para una sanción aplicada por error.
+     */
     public function quitarSancion(int $idUsuario, string $motivo): void
     {
-        if (! $this->sancionado) {
+        if (! $this->sancionado && ! $this->suspensionVigente()) {
             throw ReglaNegocioException::con('El socio no se encuentra sancionado.');
         }
 
         DB::transaction(function () use ($idUsuario, $motivo) {
-            $this->forceFill(['sancionado' => false])->save();
+            $acumuladas = max(0, $this->sanciones_acumuladas - 1);
+            $levantaSuspension = $this->suspensionVigente()
+                && $acumuladas < self::SANCIONES_PARA_SUSPENDER;
+
+            $this->forceFill([
+                'sancionado' => false,
+                'sanciones_acumuladas' => $acumuladas,
+                'suspendido_hasta' => $levantaSuspension ? null : $this->suspendido_hasta,
+            ])->save();
 
             $this->registrarSancion(AuditoriaSancion::ACCION_LEVANTADA, $idUsuario, $motivo);
+
+            if ($levantaSuspension) {
+                $this->registrarSancion(
+                    AuditoriaSancion::ACCION_SUSPENSION_CUMPLIDA,
+                    $idUsuario,
+                    'Se levantó la suspensión: al quitar la sanción el socio quedó por '
+                        .'debajo de las '.self::SANCIONES_PARA_SUSPENDER.' acumuladas.',
+                );
+            }
         });
     }
 

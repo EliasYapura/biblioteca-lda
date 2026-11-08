@@ -23,11 +23,14 @@
                                 <th>Vence</th>
                                 <th>Estado</th>
                                 <th>Renovado</th>
+                                <th class="text-end">Renovación</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach ($activos as $prestamo)
                                 @php($vencido = $prestamo->estaVencido())
+                                @php($solicitud = $prestamo->solicitudesRenovacion->firstWhere('estado', \App\Models\SolicitudRenovacion::ESTADO_PENDIENTE))
+                                @php($motivoNoRenovable = $prestamo->motivoNoRenovable())
                                 <tr class="{{ $vencido ? 'table-danger' : '' }}">
                                     <td>
                                         <strong>{{ $prestamo->ejemplar->libro->titulo }}</strong><br>
@@ -45,6 +48,26 @@
                                         @endif
                                     </td>
                                     <td>{{ $prestamo->renovado ? 'Sí' : 'No' }}</td>
+                                    <td class="text-end">
+                                        @if ($solicitud)
+                                            <span class="badge bg-warning text-dark">
+                                                <i class="bi bi-hourglass-split"></i> Solicitada
+                                            </span>
+                                            <div class="small text-muted">
+                                                {{ $solicitud->fecha_solicitud->format('d/m/Y H:i') }}
+                                            </div>
+                                        @elseif ($motivoNoRenovable)
+                                            <span class="small text-muted">{{ $motivoNoRenovable }}</span>
+                                        @else
+                                            <form method="POST"
+                                                  action="{{ route('portal.prestamos.renovacion.solicitar', $prestamo) }}">
+                                                @csrf
+                                                <button type="submit" class="btn btn-sm btn-outline-primary">
+                                                    <i class="bi bi-arrow-repeat"></i> Solicitar renovación
+                                                </button>
+                                            </form>
+                                        @endif
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -52,7 +75,7 @@
                 </div>
                 <p class="small text-muted mb-0">
                     <i class="bi bi-info-circle"></i> Los préstamos vencen a las 18:00. Una devolución fuera de término genera una sanción.
-                    Para renovar un préstamo (una sola vez, antes del vencimiento) acérquese a la biblioteca.
+                    La renovación se pide desde acá y la aprueba la biblioteca; se puede renovar una sola vez, antes del vencimiento.
                 </p>
             @endif
         </div>
@@ -102,4 +125,47 @@
             @endif
         </div>
     </div>
+
+    @if ($solicitudes->isNotEmpty())
+        <div class="card mt-4">
+            <div class="card-header bg-secondary text-white">
+                <h5 class="mb-0"><i class="bi bi-arrow-repeat"></i> Mis solicitudes de renovación</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Libro</th>
+                                <th>Solicitada</th>
+                                <th>Estado</th>
+                                <th>Respuesta de la biblioteca</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($solicitudes as $solicitud)
+                                <tr>
+                                    <td>{{ $solicitud->prestamo->ejemplar->libro->titulo }}</td>
+                                    <td>{{ $solicitud->fecha_solicitud->format('d/m/Y H:i') }}</td>
+                                    <td>
+                                        <span class="badge {{ $solicitud->claseEstado() }}">
+                                            {{ $solicitud->etiquetaEstado() }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        {{ $solicitud->motivo_resolucion ?? '—' }}
+                                        @if ($solicitud->fecha_resolucion)
+                                            <div class="small text-muted">
+                                                {{ $solicitud->fecha_resolucion->format('d/m/Y H:i') }}
+                                            </div>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    @endif
 @endsection

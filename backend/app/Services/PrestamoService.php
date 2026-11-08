@@ -27,6 +27,10 @@ class PrestamoService
             $socio = Socio::lockForUpdate()->findOrFail($idSocio);
             $ejemplar = Ejemplar::lockForUpdate()->findOrFail($idEjemplar);
 
+            // Una suspensión ya cumplida no debe impedir el préstamo: se salda acá,
+            // con la fila bloqueada, antes de evaluar los impedimentos.
+            $socio->regularizarSuspension();
+
             $errores = $this->motivosImpedimento($socio, $ejemplar);
             if ($errores !== []) {
                 throw new ReglaNegocioException($errores);
@@ -62,7 +66,10 @@ class PrestamoService
         if (! $socio->activo) {
             $errores[] = 'El socio está dado de baja.';
         }
-        if ($socio->sancionado) {
+        if ($socio->suspensionVigente()) {
+            $errores[] = 'La cuenta del socio está suspendida hasta el '
+                .$socio->suspendido_hasta->format('d/m/Y').'.';
+        } elseif ($socio->sancionado) {
             $errores[] = 'El socio está sancionado y no puede realizar préstamos.';
         }
         if ($socio->cantidadPrestamosActivos() >= self::MAXIMO_PRESTAMOS_ACTIVOS) {

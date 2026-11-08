@@ -16,21 +16,38 @@
         <div class="alert alert-danger">{{ $message }}</div>
     @enderror
 
-    {{-- Estado de sanción --}}
-    <div class="alert {{ $socio->sancionado ? 'alert-danger' : 'alert-success' }} d-flex align-items-center justify-content-between flex-wrap gap-2" role="alert">
+    {{-- Estado de sanción y suspensión --}}
+    @php
+        $suspendido = $socio->suspensionVigente();
+        $sanciones = $socio->sancionesVigentes();
+        $tope = \App\Models\Socio::SANCIONES_PARA_SUSPENDER;
+        $claseEstado = $suspendido ? 'alert-danger' : ($socio->sancionado ? 'alert-warning' : 'alert-success');
+    @endphp
+
+    <div class="alert {{ $claseEstado }} d-flex align-items-center justify-content-between flex-wrap gap-2" role="alert">
         <div class="d-flex align-items-center">
-            <i class="bi bi-{{ $socio->sancionado ? 'exclamation-triangle' : 'check-circle' }} me-2 fs-4"></i>
+            <i class="bi bi-{{ $suspendido ? 'slash-circle' : ($socio->sancionado ? 'exclamation-triangle' : 'check-circle') }} me-2 fs-4"></i>
             <div>
                 <strong>Estado:</strong>
-                @if ($socio->sancionado)
+                @if ($suspendido)
+                    Cuenta SUSPENDIDA hasta el {{ $socio->suspendido_hasta->format('d/m/Y') }}
+                    ({{ $socio->diasDeSuspensionRestantes() }} día/s)
+                    <div class="small">
+                        Acumuló {{ $tope }} sanciones. La suspensión termina sola al cumplirse el plazo.
+                    </div>
+                @elseif ($socio->sancionado)
                     Socio SANCIONADO - No puede realizar préstamos ni reservas
+                    <div class="small">
+                        Sanciones acumuladas: {{ $sanciones }} de {{ $tope }}.
+                        Al llegar a {{ $tope }} la cuenta queda suspendida.
+                    </div>
                 @else
                     Socio activo y habilitado para realizar operaciones
                 @endif
             </div>
         </div>
 
-        @if ($socio->sancionado)
+        @if ($socio->sancionado || $suspendido)
             @can('gestionar-biblioteca')
                 <button type="button" class="btn btn-light border-danger text-danger"
                     data-bs-toggle="modal" data-bs-target="#modalLevantarSancion">
@@ -175,7 +192,7 @@
         </div>
     </div>
 
-    @if ($socio->sancionado)
+    @if ($socio->sancionado || $socio->suspensionVigente())
         @can('gestionar-biblioteca')
             @include('partials.modal-motivo', [
                 'id' => 'modalLevantarSancion',

@@ -86,6 +86,10 @@ Los tests usan SQLite en memoria (ver `phpunit.xml`), no tocan la base MySQL. Cu
 - No se puede dar de baja un socio con préstamos activos.
 - Levantar una sanción registra la auditoría.
 - Autorización por rol, reservas (un ejemplar por libro, conversión en préstamo), informes y portal del socio.
+- Sanciones acumulativas: al llegar al tope la cuenta queda suspendida por el plazo configurado, la
+  suspensión impide pedir y reservar, y al cumplirse el contador vuelve a cero.
+- Solicitudes de renovación: pedir no renueva, sólo la aprobación renueva, el rechazo exige motivo y
+  un socio no puede pedir sobre el préstamo de otro.
 
 ## Estructura relevante
 

@@ -11,6 +11,12 @@ class AuditoriaSancion extends Model
 
     public const ACCION_LEVANTADA = 'levantada';
 
+    /** Se alcanzó el tope de sanciones acumuladas y la cuenta quedó suspendida. */
+    public const ACCION_SUSPENSION_APLICADA = 'suspension_aplicada';
+
+    /** Terminó el plazo de la suspensión y el contador volvió a cero. */
+    public const ACCION_SUSPENSION_CUMPLIDA = 'suspension_cumplida';
+
     protected $table = 'auditoria_sanciones';
 
     protected $primaryKey = 'id_auditoria_sancion';

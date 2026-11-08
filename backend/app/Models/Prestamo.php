@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Prestamo extends Model
 {
@@ -63,6 +64,22 @@ class Prestamo extends Model
     public function reserva(): BelongsTo
     {
         return $this->belongsTo(Reserva::class, 'id_reserva', 'id_reserva');
+    }
+
+    public function solicitudesRenovacion(): HasMany
+    {
+        return $this->hasMany(SolicitudRenovacion::class, 'id_prestamo', 'id_prestamo');
+    }
+
+    /**
+     * Solicitud de renovación esperando resolución, si hay alguna.
+     */
+    public function solicitudPendiente(): ?SolicitudRenovacion
+    {
+        return $this->solicitudesRenovacion()
+            ->pendientes()
+            ->latest('fecha_solicitud')
+            ->first();
     }
 
     // ====================================

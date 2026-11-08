@@ -9,6 +9,7 @@ use App\Models\Prestamo;
 use App\Models\Reserva;
 use App\Models\Socio;
 use App\Services\ReservaService;
+use App\Services\SolicitudRenovacionService;
 use App\Support\DiasHabiles;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -59,10 +60,39 @@ class PortalSocioController extends Controller
 
         return view('portal.prestamos', [
             'socio' => $socio,
-            'activos' => $socio->prestamos()->activos()->with('ejemplar.libro')->orderBy('fecha_vencimiento')->get(),
+            'activos' => $socio->prestamos()->activos()
+                ->with(['ejemplar.libro', 'solicitudesRenovacion'])
+                ->orderBy('fecha_vencimiento')->get(),
             'historial' => $socio->prestamos()->where('estado', Prestamo::ESTADO_DEVUELTO)
                 ->with('ejemplar.libro')->orderByDesc('fecha_devolucion')->limit(50)->get(),
+            'solicitudes' => $socio->solicitudesRenovacion()
+                ->with('prestamo.ejemplar.libro')
+                ->latest('fecha_solicitud')->limit(20)->get(),
         ]);
+    }
+
+    /**
+     * El socio pide la renovación de un préstamo propio.
+     *
+     * No renueva: dentro de la aplicación del socio la renovación dejó de ser
+     * automática. La solicitud queda pendiente hasta que la resuelve el personal.
+     */
+    public function solicitarRenovacion(
+        Request $request,
+        Prestamo $prestamo,
+        SolicitudRenovacionService $solicitudes,
+    ): RedirectResponse {
+        $socio = $this->socio($request);
+
+        // Un socio sólo puede pedir la renovación de sus propios préstamos. Se
+        // verifica en el servidor, no alcanza con no mostrar el botón.
+        abort_unless($prestamo->id_socio === $socio->id_socio, 404);
+
+        $solicitudes->solicitar($prestamo);
+
+        return redirect()
+            ->route('portal.prestamos')
+            ->with('success', 'Solicitud enviada. La biblioteca va a revisarla y vas a ver acá el resultado.');
     }
 
     public function reservas(Request $request): View
