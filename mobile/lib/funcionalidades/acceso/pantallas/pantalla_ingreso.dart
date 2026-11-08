@@ -5,6 +5,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../core/router/rutas.dart';
 import '../../../datos/local/sesion_repositorio_local.dart';
+import '../../../datos/proveedores.dart';
 import '../../../datos/repositorios/excepciones.dart';
 import '../estado/sesion_estado.dart';
 
@@ -41,8 +42,10 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
         password: valores['password'] as String,
       );
       // La guarda de rutas lleva al panel de inicio en cuanto hay sesión.
-    } on CredencialesInvalidasExcepcion catch (e) {
-      if (mounted) setState(() => _error = e.mensaje);
+    } catch (e) {
+      // Credenciales inválidas, cuenta del personal, demasiados intentos, sin
+      // conexión: cada excepción trae su mensaje para el usuario.
+      if (mounted) setState(() => _error = mensajeDeError(e));
     } finally {
       if (mounted) setState(() => _enviando = false);
     }
@@ -51,6 +54,11 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
   @override
   Widget build(BuildContext context) {
     final tema = ShadTheme.of(context);
+    final aviso = ref.watch(avisoSesionProvider);
+    // El aviso de la clave de demostración sólo tiene sentido con los datos locales.
+    final faltaClaveDemo =
+        ref.watch(sesionRepositorioProvider) is SesionRepositorioLocal &&
+        !SesionRepositorioLocal.hayClaveConfigurada;
 
     return Scaffold(
       backgroundColor: tema.colorScheme.background,
@@ -75,7 +83,16 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 28),
-                  if (!SesionRepositorioLocal.hayClaveConfigurada)
+                  if (aviso != null && _error == null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: ShadAlert(
+                        icon: const Icon(LucideIcons.clock),
+                        title: const Text('Sesión cerrada'),
+                        description: Text(aviso),
+                      ),
+                    ),
+                  if (faltaClaveDemo)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 16),
                       child: ShadAlert(

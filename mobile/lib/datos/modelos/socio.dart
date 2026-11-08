@@ -1,3 +1,5 @@
+import 'json.dart';
+
 /// Tipo de socio. Espejo del enum `socios.tipo` del backend.
 enum TipoSocio {
   alumno('alumno', 'Alumno'),
@@ -35,6 +37,32 @@ class Socio {
     this.sancionesAcumuladas = 0,
     this.suspendidoHasta,
   });
+
+  /// Desde `SocioResource` del backend.
+  ///
+  /// Toma las sanciones **vigentes**, no las guardadas: si una suspensión ya se cumplió
+  /// y el servidor todavía no la saldó, para la aplicación ya no cuentan.
+  factory Socio.desdeJson(Map<String, dynamic> json) {
+    final estado = json['estado_cuenta'] as Map<String, dynamic>? ?? const {};
+
+    return Socio(
+      idSocio: json['id_socio'] as int,
+      apellido: json['apellido'] as String,
+      nombres: json['nombres'] as String,
+      dni: json['dni'] as String,
+      domicilio: json['domicilio'] as String,
+      localidad: json['localidad'] as String,
+      provincia: json['provincia'] as String,
+      telefono: json['telefono'] as String,
+      correo: json['correo'] as String,
+      tipo: TipoSocio.desde(json['tipo'] as String),
+      carrerasOMaterias: json['carreras_o_materias'] as String?,
+      fechaAlta: fechaDesdeJson(json['fecha_alta']) ?? DateTime(1970),
+      sancionado: estado['sancionado'] as bool? ?? false,
+      sancionesAcumuladas: estado['sanciones_vigentes'] as int? ?? 0,
+      suspendidoHasta: fechaDesdeJson(estado['suspendido_hasta']),
+    );
+  }
 
   final int idSocio;
   final String apellido;

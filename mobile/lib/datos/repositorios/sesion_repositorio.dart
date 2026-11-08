@@ -9,11 +9,10 @@ class Sesion {
   final Socio socio;
 }
 
-/// Contrato de acceso y registro.
+/// Contrato de acceso y registro (RF-01, RF-02).
 ///
-/// En la Etapa 2 la sesión se resuelve contra datos locales. En la Etapa 3 esta misma
-/// interfaz la implementa el cliente de la API con autenticación por token: las
-/// pantallas de ingreso y registro no cambian.
+/// Lo cumplen la implementación sobre la API, con autenticación por token, y la local
+/// sobre datos ficticios. Las pantallas de ingreso y registro no saben cuál se usa.
 abstract interface class SesionRepositorio {
   /// Sesión activa, o `null` si no hay ninguna.
   Sesion? get sesionActual;
@@ -21,32 +20,42 @@ abstract interface class SesionRepositorio {
   /// Avisa cada vez que la sesión cambia, para que la guarda de rutas reaccione.
   Stream<Sesion?> get cambios;
 
-  /// Restaura la sesión guardada en el dispositivo, si hay alguna.
+  /// Restaura la sesión guardada en el dispositivo, si hay alguna y sigue siendo válida.
   Future<Sesion?> restaurar();
 
   /// Ingresa con usuario y contraseña (RF-02).
   ///
   /// Lanza [CredencialesInvalidasExcepcion] con un mensaje genérico tanto si el usuario
-  /// no existe como si la contraseña no coincide, para no permitir enumerar cuentas.
+  /// no existe como si la contraseña no coincide, para no permitir enumerar cuentas, y
+  /// [AccesoDenegadoExcepcion] si la cuenta es del personal o está inhabilitada.
   Future<Sesion> ingresar({
     required String nombreUsuario,
     required String password,
   });
 
-  /// Verifica que un DNI corresponda a un socio activo que todavía no tiene cuenta
-  /// (primer paso de RF-01).
+  /// Verifica que el DNI y el correo correspondan a un socio activo que todavía no
+  /// tiene cuenta (primer paso de RF-01).
   ///
-  /// Lanza [ReglaNegocioExcepcion] con un mensaje genérico si el DNI no corresponde a
-  /// un socio activo o si el socio ya tiene cuenta: los dos casos se informan igual
-  /// para no revelar qué DNI están registrados.
-  Future<void> verificarDni(String dni);
+  /// Pide dos datos de la ficha porque el DNI solo no es secreto: con él, cualquiera
+  /// podría crear la cuenta de otro socio. Lanza [ReglaNegocioExcepcion] con un mensaje
+  /// genérico ante cualquier rechazo, para no revelar qué DNI son de socios.
+  Future<void> verificarIdentidad({required String dni, required String correo});
 
-  /// Crea la cuenta del socio verificado y deja la sesión cerrada (RF-01).
+  /// Crea la cuenta del socio verificado y deja la sesión cerrada (RF-01). La
+  /// verificación se repite: el primer paso no deja nada guardado.
   Future<void> registrar({
     required String dni,
+    required String correo,
     required String nombreUsuario,
     required String password,
   });
 
+  /// Cierra la sesión: avisa al servidor para que revoque el token y lo borra del
+  /// dispositivo. Si el aviso falla —sin conexión, por ejemplo— la sesión se cierra
+  /// igual en el teléfono.
   Future<void> cerrarSesion();
+
+  /// Olvida la sesión en el dispositivo sin avisar al servidor. Es para cuando el
+  /// servidor ya la rechazó: el token venció o lo revocaron.
+  Future<void> descartar();
 }

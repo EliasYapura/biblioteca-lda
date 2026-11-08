@@ -14,7 +14,12 @@
         android:label="Biblioteca"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
-        android:networkSecurityConfig="@xml/network_security_config">
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:allowBackup="false">
+        <!-- Sin copia de seguridad automática: el token de la sesión vive en el almacén
+             seguro, cifrado con una clave del Keystore que no viaja en el respaldo. Al
+             restaurarlo en otro teléfono quedaría ilegible, y además el token no tiene que
+             terminar en una copia en la nube. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"

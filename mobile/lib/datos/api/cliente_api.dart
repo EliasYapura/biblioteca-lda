@@ -33,6 +33,7 @@ class ClienteApi {
     String base = direccionApi,
     http.Client? cliente,
     this.token,
+    this.alVencerSesion,
     this.tiempoMaximo = const Duration(seconds: 15),
   }) : _base = Uri.parse(base.endsWith('/') ? base : '$base/'),
        _http = cliente ?? http.Client();
@@ -41,6 +42,11 @@ class ClienteApi {
   final http.Client _http;
   /// Token de la sesión, si el cliente es para endpoints protegidos.
   final ObtenerToken? token;
+
+  /// Se llama cuando el servidor rechaza con 401 un token que se envió: venció o lo
+  /// revocaron. Es el único lugar donde se detecta, así ninguna pantalla tiene que
+  /// verificarlo por su cuenta.
+  final void Function()? alVencerSesion;
 
   /// Si el servidor no responde en este plazo, se informa como falta de conexión.
   final Duration tiempoMaximo;
@@ -109,7 +115,11 @@ class ClienteApi {
       return cuerpoJson ?? const {};
     }
 
-    throw _error(respuesta, cuerpoJson ?? const {});
+    final error = _error(respuesta, cuerpoJson ?? const {});
+
+    if (error is SesionVencidaExcepcion && valor != null) alVencerSesion?.call();
+
+    throw error;
   }
 
   /// `null` si el cuerpo está vacío. Un cuerpo que no es un objeto JSON no es una

@@ -1,4 +1,5 @@
 import 'ejemplar.dart';
+import 'json.dart';
 
 /// Libro del catálogo, tal como lo ve cualquiera, con cuenta o sin ella.
 ///
@@ -152,7 +153,3 @@ class PaginaLibros {
 
   bool get hayMas => pagina < ultimaPagina;
 }
-
-/// Fecha ISO 8601 de la API, en la hora local del dispositivo.
-DateTime? fechaDesdeJson(Object? valor) =>
-    valor is String ? DateTime.parse(valor).toLocal() : null;

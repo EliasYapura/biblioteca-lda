@@ -1,6 +1,7 @@
 import 'package:biblioteca_movil/core/notificaciones/avisos_estado.dart';
 import 'package:biblioteca_movil/core/notificaciones/servicio_avisos.dart';
 import 'package:biblioteca_movil/datos/proveedores.dart';
+import 'package:biblioteca_movil/funcionalidades/acceso/estado/sesion_estado.dart';
 import 'package:biblioteca_movil/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,7 +31,7 @@ void main() {
 
   /// Monta la aplicación en una superficie del tamaño de un teléfono, para que el
   /// layout se verifique al ancho real de uso y no al de escritorio.
-  Future<void> montar(WidgetTester tester) async {
+  Future<void> montar(WidgetTester tester, {String? avisoDeSesion}) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -42,6 +43,8 @@ void main() {
           preferenciasProvider.overrideWithValue(preferencias),
           // Las notificaciones del sistema no existen en el entorno de pruebas.
           servicioAvisosProvider.overrideWithValue(ServicioAvisosNulo()),
+          if (avisoDeSesion != null)
+            avisoSesionProvider.overrideWith(() => _AvisoFijo(avisoDeSesion)),
         ],
         child: const AppBiblioteca(),
       ),
@@ -98,6 +101,14 @@ void main() {
     expect(find.text('Catálogo'), findsOneWidget);
   });
 
+  testWidgets('si la sesión venció, el ingreso lo explica', (tester) async {
+    await montar(tester, avisoDeSesion: 'Tu sesión venció. Ingresá nuevamente.');
+    await irAlIngreso(tester);
+
+    expect(find.text('Sesión cerrada'), findsOneWidget);
+    expect(find.text('Tu sesión venció. Ingresá nuevamente.'), findsOneWidget);
+  });
+
   testWidgets('el ingreso valida los campos vacíos', (tester) async {
     await montar(tester);
     await irAlIngreso(tester);
@@ -133,6 +144,15 @@ void main() {
     await tester.enterText(find.byType(EditableText).first, '123');
     await pulsar(tester, find.text('Continuar'));
 
-    expect(find.text('El DNI debe tener 7 u 8 dígitos.'), findsOneWidget);
+    expect(find.text('El DNI debe tener 8 dígitos, sin puntos.'), findsOneWidget);
   });
+}
+
+class _AvisoFijo extends AvisoSesionNotifier {
+  _AvisoFijo(this._mensaje);
+
+  final String _mensaje;
+
+  @override
+  String? build() => _mensaje;
 }

@@ -18,6 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   /// Socio sembrado que no tiene cuenta, para poder registrarlo.
   const dni = '29888777';
+  const correo = 'martin.quiroga@ejemplo.test';
   const usuario = 'mquiroga';
   const clave = 'claveDePrueba';
 
@@ -78,6 +79,7 @@ void main() {
     await pulsar(tester, find.text('Registrate'));
 
     await escribir(tester, 0, dni);
+    await escribir(tester, 1, correo);
     await pulsar(tester, find.text('Continuar'));
 
     expect(find.textContaining('Paso 2 de 2'), findsOneWidget);

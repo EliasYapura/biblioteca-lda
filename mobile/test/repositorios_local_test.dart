@@ -31,6 +31,7 @@ void main() {
 
   /// DNI del socio sembrado que todavía no tiene cuenta.
   const dniSinCuenta = '29888777';
+  const correoSinCuenta = 'martin.quiroga@ejemplo.test';
   const clave = 'claveDePrueba';
 
   setUp(() async {
@@ -55,6 +56,7 @@ void main() {
   Future<void> ingresarComoSocioNuevo() async {
     await sesion.registrar(
       dni: dniSinCuenta,
+      correo: correoSinCuenta,
       nombreUsuario: 'mquiroga',
       password: clave,
     );
@@ -69,49 +71,77 @@ void main() {
       expect(sesion.sesionActual!.socio.dni, dniSinCuenta);
     });
 
+    Future<String?> rechazo(String dni, String correo) async {
+      try {
+        await sesion.verificarIdentidad(dni: dni, correo: correo);
+      } on ReglaNegocioExcepcion catch (e) {
+        return e.mensaje;
+      }
+
+      return null;
+    }
+
+    test('el socio se verifica con DNI y el correo de su ficha', () async {
+      expect(await rechazo(dniSinCuenta, correoSinCuenta), isNull);
+      // Sin distinguir mayúsculas, igual que el servidor.
+      expect(await rechazo(dniSinCuenta, 'Martin.Quiroga@Ejemplo.TEST'), isNull);
+    });
+
+    test('con el DNI solo no alcanza: el correo tiene que coincidir', () async {
+      expect(await rechazo(dniSinCuenta, 'otra.persona@ejemplo.test'), isNotNull);
+    });
+
     test('un DNI que no existe no habilita el registro', () async {
-      expect(
-        () => sesion.verificarDni('11111111'),
-        throwsA(isA<ReglaNegocioExcepcion>()),
-      );
+      expect(await rechazo('11111111', correoSinCuenta), isNotNull);
     });
 
     test('un socio que ya tiene cuenta no puede registrarse otra vez', () async {
       // Socio 1, sembrado con la cuenta `lramirez`.
+      final socio = base.socioPorDni('41222333')!;
+
+      expect(await rechazo(socio.dni, socio.correo), isNotNull);
+    });
+
+    test('el mensaje no revela cuál de los casos ocurrió', () async {
+      final yaRegistrado = base.socioPorDni('41222333')!;
+
+      final mensajes = {
+        await rechazo('11111111', correoSinCuenta),
+        await rechazo(dniSinCuenta, 'otra.persona@ejemplo.test'),
+        await rechazo(yaRegistrado.dni, yaRegistrado.correo),
+      };
+
+      expect(mensajes, hasLength(1));
+      expect(mensajes.single, SesionRepositorioLocal.mensajeNoHabilitado);
+    });
+
+    test('el registro vuelve a verificar la identidad', () async {
       expect(
-        () => sesion.verificarDni('41222333'),
+        () => sesion.registrar(
+          dni: dniSinCuenta,
+          correo: 'otra.persona@ejemplo.test',
+          nombreUsuario: 'intruso',
+          password: clave,
+        ),
         throwsA(isA<ReglaNegocioExcepcion>()),
       );
     });
 
-    test('el mensaje no revela cuál de los dos casos ocurrió', () async {
-      Future<String> mensajeDe(String dni) async {
-        try {
-          await sesion.verificarDni(dni);
-        } on ReglaNegocioExcepcion catch (e) {
-          return e.mensaje;
-        }
-
-        return '';
-      }
-
-      // Se compara el mensaje de un DNI inexistente con el de uno que ya tiene
-      // cuenta: tienen que ser idénticos.
-      final inexistente = await mensajeDe('11111111');
-      final yaRegistrado = await mensajeDe('41222333');
-
-      expect(inexistente, isNotEmpty);
-      expect(inexistente, yaRegistrado);
-    });
-
-    test('no se puede repetir un nombre de usuario', () async {
+    test('un nombre de usuario en uso es un error del campo', () async {
       expect(
         () => sesion.registrar(
           dni: dniSinCuenta,
+          correo: correoSinCuenta,
           nombreUsuario: 'lramirez',
           password: clave,
         ),
-        throwsA(isA<ReglaNegocioExcepcion>()),
+        throwsA(
+          isA<ValidacionExcepcion>().having(
+            (e) => e.de('nombre_usuario'),
+            'error del campo',
+            contains('en uso'),
+          ),
+        ),
       );
     });
   });
@@ -120,6 +150,7 @@ void main() {
     test('una contraseña incorrecta no abre la sesión', () async {
       await sesion.registrar(
         dni: dniSinCuenta,
+        correo: correoSinCuenta,
         nombreUsuario: 'mquiroga',
         password: clave,
       );
@@ -148,7 +179,9 @@ void main() {
         try {
           await sesion.ingresar(nombreUsuario: 'admin', password: clave);
           fail('El administrador no debería poder ingresar.');
-        } on CredencialesInvalidasExcepcion catch (e) {
+        } on AccesoDenegadoExcepcion catch (e) {
+          // Mismo código que la API: la pantalla lo trata igual con las dos fuentes.
+          expect(e.codigo, 'solo_socios');
           expect(e.mensaje, contains('para socios'));
         }
 

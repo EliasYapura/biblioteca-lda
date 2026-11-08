@@ -48,7 +48,9 @@ class SesionRepositorioLocal implements SesionRepositorio {
   final Map<int, String> _clavesEnMemoria = {};
 
   final StreamController<Sesion?> _controlador =
-      StreamController<Sesion?>.broadcast();
+      // Sincrónico: quien escucha se entera antes de que termine la operación que
+      // cambió la sesión, y así sabe si la cerró el usuario o si venció.
+      StreamController<Sesion?>.broadcast(sync: true);
 
   Sesion? _sesion;
 
@@ -100,21 +102,24 @@ class SesionRepositorioLocal implements SesionRepositorio {
     if (usuario == null || esperada == null || esperada != password) {
       throw const CredencialesInvalidasExcepcion();
     }
-    if (!usuario.activo) {
-      throw const CredencialesInvalidasExcepcion(
-        'La cuenta no está habilitada. Consulte en la biblioteca.',
-      );
-    }
+    // Igual que el servidor: una cuenta inactiva se rechaza con el mismo mensaje que
+    // una contraseña incorrecta.
+    if (!usuario.activo) throw const CredencialesInvalidasExcepcion();
+
+    // Sólo después de validar la contraseña se informa por qué no puede entrar.
     if (!usuario.esSocio) {
-      throw const CredencialesInvalidasExcepcion(
-        'Esta aplicación es para socios. El personal usa el sistema web.',
+      throw const AccesoDenegadoExcepcion(
+        'solo_socios',
+        'La aplicación es para socios. El personal de la biblioteca trabaja desde el '
+            'sistema web.',
       );
     }
 
     final sesion = _armarSesion(usuario);
     if (sesion == null) {
-      throw const CredencialesInvalidasExcepcion(
-        'La cuenta no está vinculada a un socio activo.',
+      throw const AccesoDenegadoExcepcion(
+        'cuenta_inhabilitada',
+        'Su cuenta de socio no está habilitada. Consulte en la biblioteca.',
       );
     }
 
@@ -124,39 +129,48 @@ class SesionRepositorioLocal implements SesionRepositorio {
     return sesion;
   }
 
+  /// Mismo mensaje que el servidor ante cualquier rechazo del registro.
+  static const String mensajeNoHabilitado =
+      'No pudimos habilitar el registro con esos datos. Si ya tiene cuenta, '
+      'ingrese con ella; si no, consulte en la biblioteca.';
+
   @override
-  Future<void> verificarDni(String dni) async {
+  Future<void> verificarIdentidad({
+    required String dni,
+    required String correo,
+  }) async {
     await DemoraSimulada.escritura();
 
     final socio = _base.socioPorDni(dni.trim());
     final habilitado =
-        socio != null && socio.activo && _base.usuarioDeSocio(socio.idSocio) == null;
+        socio != null &&
+        socio.activo &&
+        socio.correo.trim().toLowerCase() == correo.trim().toLowerCase() &&
+        _base.usuarioDeSocio(socio.idSocio) == null;
 
-    // Un único mensaje para los tres casos (no existe, está de baja, ya tiene cuenta):
-    // de lo contrario la pantalla permitiría averiguar qué DNI están registrados.
-    if (!habilitado) {
-      throw ReglaNegocioExcepcion.unica(
-        'No pudimos habilitar el registro con ese DNI. Si ya tiene cuenta, ingrese '
-        'con ella; si no, consulte en la biblioteca.',
-      );
-    }
+    // Un único mensaje para todos los casos (no existe, el correo no coincide, está de
+    // baja, ya tiene cuenta): de lo contrario la pantalla permitiría averiguar qué DNI
+    // están registrados.
+    if (!habilitado) throw ReglaNegocioExcepcion.unica(mensajeNoHabilitado);
   }
 
   @override
   Future<void> registrar({
     required String dni,
+    required String correo,
     required String nombreUsuario,
     required String password,
   }) async {
-    await verificarDni(dni);
+    await verificarIdentidad(dni: dni, correo: correo);
 
     final socio = _base.socioPorDni(dni.trim())!;
     final nombre = nombreUsuario.trim();
 
+    // Como en el servidor, es un error del campo, no una regla de negocio.
     if (_base.usuarioPorNombre(nombre) != null) {
-      throw ReglaNegocioExcepcion.unica(
-        'Ese nombre de usuario ya está en uso. Elija otro.',
-      );
+      throw const ValidacionExcepcion('Los datos enviados no son válidos.', {
+        'nombre_usuario': ['Ese nombre de usuario ya está en uso. Elija otro.'],
+      });
     }
 
     final usuario = Usuario(
@@ -172,9 +186,12 @@ class SesionRepositorioLocal implements SesionRepositorio {
   }
 
   @override
-  Future<void> cerrarSesion() async {
-    await _preferencias.remove(_clavePreferencia);
+  Future<void> cerrarSesion() => descartar();
+
+  @override
+  Future<void> descartar() async {
     _publicar(null);
+    await _preferencias.remove(_clavePreferencia);
   }
 
   Sesion? _armarSesion(Usuario? usuario) {

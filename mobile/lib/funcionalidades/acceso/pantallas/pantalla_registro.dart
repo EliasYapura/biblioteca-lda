@@ -9,9 +9,10 @@ import '../../../datos/repositorios/excepciones.dart';
 
 /// Registro de cuenta (RF-01, CU-01).
 ///
-/// Dos pasos. Primero se verifica que el DNI corresponda a un socio activo sin cuenta;
-/// recién después se piden usuario y contraseña. El alta de socio sigue siendo
-/// presencial: acá sólo se crea el acceso de un socio que ya existe.
+/// Dos pasos. Primero el socio prueba que es él con dos datos de su ficha, el DNI y el
+/// correo que dejó en la biblioteca; recién después se piden usuario y contraseña. El
+/// alta de socio sigue siendo presencial: acá sólo se crea el acceso de un socio que ya
+/// existe.
 class PantallaRegistro extends ConsumerStatefulWidget {
   const PantallaRegistro({super.key});
 
@@ -20,7 +21,7 @@ class PantallaRegistro extends ConsumerStatefulWidget {
 }
 
 class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
-  final _formularioDni = GlobalKey<ShadFormState>();
+  final _formularioIdentidad = GlobalKey<ShadFormState>();
   final _formularioCuenta = GlobalKey<ShadFormState>();
 
   /// Longitud mínima de contraseña, igual que en el sistema web.
@@ -28,12 +29,17 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
 
   bool _enviando = false;
   String? _error;
+  /// DNI y correo ya verificados. El registro los vuelve a enviar: el servidor repite
+  /// la verificación porque el primer paso no deja nada guardado.
   String? _dniVerificado;
+  String? _correoVerificado;
 
-  Future<void> _verificarDni() async {
-    if (!_formularioDni.currentState!.saveAndValidate()) return;
+  Future<void> _verificarIdentidad() async {
+    if (!_formularioIdentidad.currentState!.saveAndValidate()) return;
 
-    final dni = (_formularioDni.currentState!.value['dni'] as String).trim();
+    final valores = _formularioIdentidad.currentState!.value;
+    final dni = (valores['dni'] as String).trim();
+    final correo = (valores['correo'] as String).trim();
 
     setState(() {
       _enviando = true;
@@ -41,10 +47,17 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
     });
 
     try {
-      await ref.read(sesionRepositorioProvider).verificarDni(dni);
-      if (mounted) setState(() => _dniVerificado = dni);
-    } on ReglaNegocioExcepcion catch (e) {
-      if (mounted) setState(() => _error = e.mensaje);
+      await ref
+          .read(sesionRepositorioProvider)
+          .verificarIdentidad(dni: dni, correo: correo);
+      if (mounted) {
+        setState(() {
+          _dniVerificado = dni;
+          _correoVerificado = correo;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = _mensaje(e));
     } finally {
       if (mounted) setState(() => _enviando = false);
     }
@@ -69,6 +82,7 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
     try {
       await ref.read(sesionRepositorioProvider).registrar(
         dni: _dniVerificado!,
+        correo: _correoVerificado!,
         nombreUsuario: valores['usuario'] as String,
         password: password,
       );
@@ -82,12 +96,20 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
         ),
       );
       context.go(Rutas.ingreso);
-    } on ReglaNegocioExcepcion catch (e) {
-      if (mounted) setState(() => _error = e.mensaje);
+    } catch (e) {
+      if (mounted) setState(() => _error = _mensaje(e));
     } finally {
       if (mounted) setState(() => _enviando = false);
     }
   }
+
+  /// Un error de validación del servidor trae el mensaje de cada campo: se muestra el
+  /// del campo, que es más útil que el genérico.
+  static String _mensaje(Object error) => switch (error) {
+    ValidacionExcepcion(:final errores) when errores.isNotEmpty =>
+      errores.values.expand((mensajes) => mensajes).first,
+    _ => mensajeDeError(error),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -150,33 +172,61 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       ShadForm(
-        key: _formularioDni,
-        child: ShadInputFormField(
-          id: 'dni',
-          label: const Text('DNI'),
-          placeholder: const Text('Sin puntos ni espacios'),
-          keyboardType: TextInputType.number,
-          maxLength: 8,
-          validator: (valor) {
-            final dni = valor.trim();
-            if (dni.isEmpty) return 'Ingrese su DNI.';
-            if (!RegExp(r'^\d{7,8}$').hasMatch(dni)) {
-              return 'El DNI debe tener 7 u 8 dígitos.';
-            }
+        key: _formularioIdentidad,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ShadInputFormField(
+              id: 'dni',
+              label: const Text('DNI'),
+              placeholder: const Text('Sin puntos ni espacios'),
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.next,
+              maxLength: 8,
+              validator: (valor) {
+                final dni = valor.trim();
+                if (dni.isEmpty) return 'Ingrese su DNI.';
+                // Igual que el alta de socios del sistema web.
+                if (!RegExp(r'^\d{8}$').hasMatch(dni)) {
+                  return 'El DNI debe tener 8 dígitos, sin puntos.';
+                }
 
-            return null;
-          },
+                return null;
+              },
+            ),
+            const SizedBox(height: 8),
+            ShadInputFormField(
+              id: 'correo',
+              label: const Text('Correo electrónico'),
+              placeholder: const Text('El que registraste en la biblioteca'),
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.email],
+              validator: (valor) {
+                final correo = valor.trim();
+                if (correo.isEmpty) {
+                  return 'Ingrese el correo que registró en la biblioteca.';
+                }
+                if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(correo)) {
+                  return 'El correo electrónico no es válido.';
+                }
+
+                return null;
+              },
+            ),
+          ],
         ),
       ),
       const SizedBox(height: 8),
       Text(
-        'Si todavía no sos socio de la biblioteca, acercate a darte de alta '
-        'con tu DNI antes de usar la aplicación.',
+        'Pedimos los dos datos para confirmar que la cuenta es tuya. Si todavía '
+        'no sos socio, o no recordás qué correo dejaste, acercate a la biblioteca '
+        'con tu DNI.',
         style: ShadTheme.of(context).textTheme.muted,
       ),
       const SizedBox(height: 20),
       ShadButton(
-        onPressed: _enviando ? null : _verificarDni,
+        onPressed: _enviando ? null : _verificarIdentidad,
         child: _enviando ? const _Cargando() : const Text('Continuar'),
       ),
     ],
@@ -206,8 +256,12 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
                 if (usuario.length < 4) {
                   return 'Debe tener al menos 4 caracteres.';
                 }
-                if (!RegExp(r'^[a-zA-Z0-9._-]+$').hasMatch(usuario)) {
-                  return 'Use sólo letras, números, punto, guion o guion bajo.';
+                if (usuario.length > 50) {
+                  return 'No puede superar los 50 caracteres.';
+                }
+                // Mismas reglas que el servidor.
+                if (!RegExp(r'^[a-z0-9._-]+$').hasMatch(usuario)) {
+                  return 'Use sólo minúsculas, números, punto, guion o guion bajo.';
                 }
 
                 return null;

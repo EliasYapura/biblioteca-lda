@@ -41,7 +41,7 @@ partir del día en que se ejecuta, para que el escenario siempre tenga sentido.
 | Socio | DNI | Cuenta | Para demostrar |
 |---|---|---|---|
 | Ramírez, Lucía Belén | 41222333 | `lramirez` | Préstamos activos, uno renovable y uno ya renovado, e historial |
-| Quiroga, Martín Ezequiel | 29888777 | sin cuenta | El registro: es el DNI con el que se puede crear una cuenta |
+| Quiroga, Martín Ezequiel | 29888777 | sin cuenta | El registro: se verifica con este DNI y el correo `martin.quiroga@ejemplo.test` |
 | Sosa, Camila | 43111999 | `csosa` | Socio con 1 de 3 sanciones: los impedimentos para pedir y reservar |
 | Luna, Diego Alberto | 38555444 | `dluna` | Cuenta suspendida por acumular 3 sanciones: entra y consulta, pero no puede operar, y ve hasta cuándo |
 | — | — | `admin` | Que la aplicación es sólo para socios: con la clave correcta, el personal igual queda afuera y se le explica por qué |
@@ -54,7 +54,7 @@ Todas usan la clave que se pasa en `CLAVE_DEMO`.
 flutter test
 ```
 
-Son 165 pruebas, repartidas en diez archivos:
+Son 187 pruebas, repartidas en once archivos:
 
 | Archivo | Qué cubre |
 |---|---|
@@ -69,6 +69,7 @@ Son 165 pruebas, repartidas en diez archivos:
 | `test/catalogo_estado_test.dart` | El paginado: carga por tramos, reinicio al cambiar filtros u orden y páginas tardías descartadas |
 | `test/cliente_api_test.dart` | El cliente HTTP: encabezados, token y cada error del contrato de la API, incluida la falta de conexión |
 | `test/catalogo_api_test.dart` | Los repositorios del catálogo y la circulación sobre la API, contra respuestas con la forma del backend |
+| `test/sesion_api_test.dart` | La sesión sobre la API: token guardado, restaurado y revocado, registro con DNI y correo, y la sesión vencida que se cierra sola con un aviso |
 
 Las pruebas no dependen de `CLAVE_DEMO` ni de un dispositivo: crean su propia cuenta con el
 registro e inyectan la clave y un servicio de avisos inerte.
@@ -134,6 +135,20 @@ cambian juntas cuando también la sesión, los préstamos y las reservas hablen 
 mezclaran las fuentes, un libro del servidor se reservaría con un ejemplar de los datos
 locales. Las implementaciones locales se conservan después para las pruebas, que no
 dependen de un servidor.
+
+### La sesión
+
+Con la API, la sesión es un token de Sanctum por dispositivo:
+
+- Se guarda en el almacén cifrado del sistema (`flutter_secure_storage`, que en Android usa el
+  Keystore), nunca en las preferencias en texto plano. La copia de seguridad automática de
+  Android está desactivada: el token no tiene que terminar en una copia en la nube.
+- Al abrir la aplicación se valida contra el servidor (`GET /cuenta`). Sin conexión se arranca
+  sin sesión pero el token se conserva, para recuperarla en la próxima apertura con red.
+- Si el servidor rechaza el token en cualquier pedido —venció o lo revocaron, por ejemplo al
+  cambiar la contraseña—, la sesión se cierra sola y la pantalla de ingreso explica por qué.
+- Cerrar la sesión revoca el token en el servidor. Si no hay conexión, se borra igual del
+  teléfono.
 
 ### Dirección del servidor
 

@@ -1,3 +1,5 @@
+import 'json.dart';
+
 /// Rol de un usuario. Espejo del enum `usuarios.rol` del backend.
 ///
 /// La aplicación móvil es exclusiva del rol [socio]; los otros dos existen en el modelo
@@ -29,6 +31,15 @@ class Usuario {
     this.idSocio,
     this.activo = true,
   });
+
+  /// Desde `UsuarioResource` del backend.
+  factory Usuario.desdeJson(Map<String, dynamic> json) => Usuario(
+    idUsuario: json['id_usuario'] as int,
+    nombreUsuario: json['nombre_usuario'] as String,
+    rol: RolUsuario.desde(json['rol'] as String),
+    idSocio: json['id_socio'] as int?,
+    fechaCreacion: fechaDesdeJson(json['fecha_creacion']) ?? DateTime(1970),
+  );
 
   final int idUsuario;
   final String nombreUsuario;
