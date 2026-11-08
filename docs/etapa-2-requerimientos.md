@@ -141,14 +141,36 @@ Tomado de la ULPGC, que avisa una sola vez y concede dos días para retirar el e
 | RF-12 | El socio puede **renovar un préstamo** desde la aplicación | Nuevo |
 | RF-13 | El socio recibe un **aviso de préstamo por vencer** en su dispositivo | Nuevo |
 
-**RF-12 — Renovación por el socio.** Hoy la renovación es exclusiva de Operador y Administrador; la
-vista del portal web le indica al socio expresamente que se acerque a la biblioteca. La aplicación lo
-habilita respetando las reglas vigentes, sin modificarlas:
+**RF-12 — Renovación por el socio, sujeta a aprobación.** Hoy la renovación es exclusiva de Operador
+y Administrador; la vista del portal web le indica al socio expresamente que se acerque a la
+biblioteca. La aplicación le permite **pedirla**, respetando las reglas vigentes sin modificarlas:
 
 - Un préstamo se renueva **una sola vez**.
 - La fecha de renovación debe ser menor o igual a la fecha de fin del préstamo.
-- El socio no puede renovar si tiene préstamos vencidos.
+- El socio no puede renovar si tiene préstamos vencidos, está sancionado o suspendido.
 - La nueva fecha de vencimiento se calcula en **7 días hábiles**, de lunes a viernes, hasta las 18:00.
+
+> **Corrección de cátedra.** En la primera versión el socio renovaba y el préstamo se extendía al
+> instante. El docente indicó que la renovación pedida desde la aplicación no debe aplicarse sola,
+> sino avisarle al operador o administrador y quedar a la espera de su aprobación.
+>
+> El pedido queda registrado como una **solicitud de renovación** en estado pendiente. El personal la
+> ve en una bandeja del sistema web, con un contador en el menú lateral que indica cuántas esperan
+> respuesta, y la aprueba o la rechaza indicando el motivo. Recién al aprobarla se ejecuta la
+> renovación real, con la misma operación que usa el mostrador.
+>
+> Tres decisiones que conviene poder justificar:
+>
+> - **El plazo se cuenta desde la aprobación**, no desde la solicitud: los 7 días hábiles empiezan a
+>   correr cuando la biblioteca efectivamente concede la renovación.
+> - **Las reglas se revalidan al aprobar.** Entre el pedido y la respuesta el préstamo pudo vencer,
+>   devolverse o renovarse desde el mostrador, así que la verificación que decide es la última.
+> - **El operador conserva la renovación directa** desde la pantalla del préstamo. La aprobación es
+>   el camino del socio, no un trámite que se le agrega al personal.
+>
+> El aviso al personal es la bandeja con su contador, no una notificación empujada al dispositivo:
+> para eso haría falta que el servidor avise a la aplicación, infraestructura que el sistema no
+> tiene.
 
 **RF-13 — Aviso de vencimiento.** Notificación **local**, programada en el dispositivo a partir de las
 fechas de vencimiento que la aplicación ya conoce. No requiere servidor ni notificaciones push, que
@@ -199,6 +221,35 @@ necesidad de un dispositivo físico para demostrarla.
 
 > El perfil muestra nombre, DNI, tipo de socio, estado y, si está sancionado, la indicación de que no
 > puede pedir ni reservar hasta que la biblioteca levante la sanción.
+
+> **Corrección de cátedra: sanciones acumulativas con suspensión temporal.**
+>
+> En la primera versión una sanción era un booleano que duraba indefinidamente hasta que un operador
+> la levantaba. El docente indicó que las sanciones deben **acumularse** y que al llegar a tres la
+> cuenta quede **anulada por un tiempo determinado, no permanente**, definido por la administración.
+>
+> El modelo pasó a tener un contador de sanciones vigentes y una fecha de fin de suspensión. Al
+> aplicarse la tercera sanción, la cuenta queda suspendida por la cantidad de días que la
+> administración configura desde el sistema web. Cumplido el plazo la suspensión termina sola y el
+> contador vuelve a cero: el socio arranca de nuevo y necesita volver a acumular tres.
+>
+> Cuatro decisiones de diseño:
+>
+> - **Durante la suspensión el socio puede entrar pero no operar.** No puede pedir, reservar ni
+>   renovar, y la aplicación le muestra hasta cuándo. Se descartó bloquearle el acceso porque sigue
+>   teniendo libros que devolver: si no puede entrar, no ve sus vencimientos ni entiende qué pasó.
+> - **La duración la define la administración**, en una pantalla de configuración propia del rol
+>   Administrador, entre 1 y 365 días. El tope existe para que la suspensión siga siendo temporal:
+>   para apartar a alguien de forma definitiva está la baja.
+> - **Levantar una sanción la descuenta del contador** y, si con eso el socio baja del tope, libera
+>   la suspensión. Es la salida para una sanción aplicada por error. La alternativa —que levantarla
+>   desbloquee al socio pero la falta siga contando— dejaría sin remedio una suspensión mal
+>   disparada.
+> - **La suspensión queda auditada**, con la fecha hasta la que rige y el momento en que se cumplió,
+>   en la misma tabla que las sanciones.
+>
+> El cambio de duración se aplica a las suspensiones que se generen después: las que están en curso
+> conservan su fecha de fin, porque ya le fueron comunicadas al socio.
 
 ---
 
@@ -536,17 +587,22 @@ acción aparece deshabilitada con el motivo.
 | RF-09 Cancelar reserva | Consigna de clase | Sí — permiso nuevo para el rol Socio |
 | RF-10 Plazo de retiro | Mercado — ULPGC | No |
 | RF-11 Ver préstamos | Sistema existente | No |
-| RF-12 Renovar préstamo | Consigna de clase | Sí — permiso nuevo para el rol Socio |
+| RF-12 Solicitar renovación | Consigna de clase + corrección de cátedra | Sí — solicitudes, bandeja del personal y aprobación |
 | RF-13 Aviso de vencimiento | Mercado — UNED, Koha | No |
 | RF-14 Panel de inicio | Mercado — Libby | No |
 | RF-15 Carnet digital | Mercado — BiblioApps, SirsiDynix | No |
 | RF-16 Tema claro y oscuro | Consigna de clase (componentes novedosos) | No |
-| RF-17 Perfil y sanción | Sistema existente | No |
+| RF-17 Perfil, sanciones y suspensión | Sistema existente + corrección de cátedra | Sí — contador, suspensión y configuración |
 
-Tres requerimientos tienen impacto en el backend: **RF-01, RF-09 y RF-12**. Los tres son operaciones o
-permisos que hoy no existen para el rol Socio. Dónde se implementan del lado de Laravel —en esta etapa
-sobre las rutas web, o en la Etapa 3 junto con la API— es una decisión abierta que se resuelve antes de
-empezar a codificar.
+Los requerimientos con impacto en el backend son **RF-01, RF-09, RF-12 y RF-17**.
+
+Las dos correcciones de cátedra —RF-12 y RF-17— **ya están implementadas en Laravel**, porque cambian
+reglas de negocio y no sólo pantallas: cuatro migraciones, los modelos `Configuracion` y
+`SolicitudRenovacion`, el servicio de solicitudes, los impedimentos por suspensión, la bandeja del
+personal y la pantalla de configuración, con 27 pruebas nuevas.
+
+Quedan abiertos **RF-01 y RF-09**, el registro y la cancelación de reservas por el socio, que por
+ahora sólo existen en la capa local de la aplicación.
 
 ---
 

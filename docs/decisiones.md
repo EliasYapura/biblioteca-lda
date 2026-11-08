@@ -54,14 +54,21 @@ Se evaluó extender `auditoria_bajas`, pero se descartó:
   de baja**; una sanción no es una baja, y habría que alterar el enum y la semántica de una tabla heredada.
 - Una sanción tiene dos sentidos (aplicar / levantar) que `auditoria_bajas` no puede representar.
 
-`auditoria_sanciones (id_auditoria_sancion, id_socio, id_usuario, accion ENUM('aplicada','levantada'),
-motivo, fecha_hora)` registra:
+`auditoria_sanciones (id_auditoria_sancion, id_socio, id_usuario, accion, motivo, fecha_hora)` registra:
 
+- `aplicada`: la sanción automática por devolución fuera de término, con el usuario que registró la
+  devolución y los días de retraso.
 - `levantada`: el levantamiento manual (funcionalidad nueva, `Socio::quitarSancion()`), con el motivo
   que ingresa el Administrador u Operador.
-- `aplicada`: la sanción automática por devolución fuera de término, con el usuario que registró la
-  devolución y los días de retraso. Esto no cambia la regla (sigue siendo automática e indefinida);
-  solo deja trazabilidad, y el detalle del socio muestra el historial completo.
+- `suspension_aplicada`: la cuenta quedó suspendida por acumular el tope de sanciones, con la fecha
+  hasta la que rige.
+- `suspension_cumplida`: terminó el plazo y el contador volvió a cero.
+
+> **Actualización (Etapa 2).** Las dos últimas acciones se agregaron con la corrección de cátedra que
+> convirtió la sanción indefinida en un esquema acumulativo: al llegar a
+> `Socio::SANCIONES_PARA_SUSPENDER` sanciones vigentes la cuenta queda suspendida por el plazo que
+> configura la administración, y la suspensión termina sola. El detalle está en
+> [etapa-2-requerimientos.md](etapa-2-requerimientos.md), en RF-17.
 
 ## 4. Concurrencia en préstamos y reservas
 
