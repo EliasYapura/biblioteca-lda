@@ -1,0 +1,18 @@
+# Ícono de la aplicación, en reemplazo del de Flutter.
+#
+# Se regenera con:
+#   dart run flutter_launcher_icons
+#
+# El glifo es el mismo de la pantalla de ingreso y de la pantalla de carga.
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icono.png"
+
+  # Ícono adaptativo de Android: el sistema recorta el primer plano con la forma
+  # que use el lanzador, así que va el glifo solo sobre el color de fondo.
+  adaptive_icon_background: "#0F172A"
+  adaptive_icon_foreground: "assets/icono-adaptativo.png"
+  adaptive_icon_monochrome: "assets/icono-adaptativo.png"
+
+  remove_alpha_ios: true

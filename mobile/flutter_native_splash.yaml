@@ -1,0 +1,23 @@
+# Pantalla de carga propia, en reemplazo de la de Flutter.
+#
+# Se regenera con:
+#   dart run flutter_native_splash:create
+#
+# Los colores son los mismos del tema de la aplicación, para que el arranque no
+# tenga un salto de color: blanco en claro y slate-950 en oscuro. La imagen es el
+# mismo glifo de biblioteca que usa la pantalla de ingreso.
+flutter_native_splash:
+  color: "#FFFFFF"
+  color_dark: "#020817"
+  image: assets/splash-claro.png
+  image_dark: assets/splash-oscuro.png
+  android: true
+  ios: true
+
+  # Android 12 en adelante usa su propia pantalla de arranque, con la imagen
+  # recortada en un círculo, así que se configura por separado.
+  android_12:
+    color: "#FFFFFF"
+    color_dark: "#020817"
+    image: assets/splash-claro.png
+    image_dark: assets/splash-oscuro.png

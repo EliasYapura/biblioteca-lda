@@ -1,0 +1,164 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
+
+import '../../../core/router/rutas.dart';
+import '../../../datos/local/sesion_repositorio_local.dart';
+import '../../../datos/repositorios/excepciones.dart';
+import '../estado/sesion_estado.dart';
+
+/// Ingreso a la aplicación (RF-02, CU-02).
+///
+/// El mensaje de error es siempre el mismo para usuario inexistente y contraseña
+/// incorrecta: no se puede averiguar qué cuentas existen.
+class PantallaIngreso extends ConsumerStatefulWidget {
+  const PantallaIngreso({super.key});
+
+  @override
+  ConsumerState<PantallaIngreso> createState() => _PantallaIngresoState();
+}
+
+class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
+  final _formulario = GlobalKey<ShadFormState>();
+
+  bool _enviando = false;
+  String? _error;
+
+  Future<void> _ingresar() async {
+    if (!_formulario.currentState!.saveAndValidate()) return;
+
+    final valores = _formulario.currentState!.value;
+
+    setState(() {
+      _enviando = true;
+      _error = null;
+    });
+
+    try {
+      await ref.read(sesionProvider.notifier).ingresar(
+        nombreUsuario: valores['usuario'] as String,
+        password: valores['password'] as String,
+      );
+      // La guarda de rutas lleva al panel de inicio en cuanto hay sesión.
+    } on CredencialesInvalidasExcepcion catch (e) {
+      if (mounted) setState(() => _error = e.mensaje);
+    } finally {
+      if (mounted) setState(() => _enviando = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = ShadTheme.of(context);
+
+    return Scaffold(
+      backgroundColor: tema.colorScheme.background,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Icon(
+                    LucideIcons.library,
+                    size: 44,
+                    color: tema.colorScheme.primary,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Biblioteca',
+                    style: tema.textTheme.h2,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 28),
+                  if (!SesionRepositorioLocal.hayClaveConfigurada)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: ShadAlert(
+                        icon: const Icon(LucideIcons.info),
+                        title: const Text('Modo demostración sin clave'),
+                        description: const Text(
+                          'Ejecute la aplicación con '
+                          '--dart-define=CLAVE_DEMO=suClave para poder ingresar '
+                          'con las cuentas de prueba.',
+                        ),
+                      ),
+                    ),
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: ShadAlert.destructive(
+                        icon: const Icon(LucideIcons.circleAlert),
+                        description: Text(_error!),
+                      ),
+                    ),
+                  ShadForm(
+                    key: _formulario,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ShadInputFormField(
+                          id: 'usuario',
+                          label: const Text('Usuario'),
+                          placeholder: const Text('Su nombre de usuario'),
+                          keyboardType: TextInputType.text,
+                          textInputAction: TextInputAction.next,
+                          autofillHints: const [AutofillHints.username],
+                          validator: (valor) => valor.trim().isEmpty
+                              ? 'Ingrese su usuario.'
+                              : null,
+                        ),
+                        const SizedBox(height: 16),
+                        ShadInputFormField(
+                          id: 'password',
+                          label: const Text('Contraseña'),
+                          placeholder: const Text('Su contraseña'),
+                          obscureText: true,
+                          textInputAction: TextInputAction.done,
+                          autofillHints: const [AutofillHints.password],
+                          validator: (valor) => valor.isEmpty
+                              ? 'Ingrese su contraseña.'
+                              : null,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  ShadButton(
+                    onPressed: _enviando ? null : _ingresar,
+                    child: _enviando
+                        ? const SizedBox(
+                            height: 18,
+                            width: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Ingresar'),
+                  ),
+                  const SizedBox(height: 16),
+                  // La explicación va fuera del botón: el contenido de un
+                  // ShadButton no se ajusta al ancho disponible, así que una
+                  // etiqueta larga desborda en pantallas angostas.
+                  Text(
+                    '¿Todavía no tenés cuenta?',
+                    style: tema.textTheme.muted,
+                    textAlign: TextAlign.center,
+                  ),
+                  ShadButton.link(
+                    onPressed: _enviando
+                        ? null
+                        : () => context.go(Rutas.registro),
+                    child: const Text('Registrate'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
