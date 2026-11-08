@@ -30,6 +30,18 @@ Queda fuera del alcance, por corresponder a la Etapa 3:
 - Autenticación real contra el servidor (tokens, Sanctum).
 - Integración efectiva de la aplicación con el backend Laravel.
 
+> **Actualización — consigna de cátedra de la Etapa 2.** El enunciado oficial de la etapa
+> exige la integración con Laravel **en esta etapa**: la aplicación tiene que operar sobre el
+> backend mediante peticiones HTTP asincrónicas y JSON, y los datos locales de prueba no
+> reemplazan esa integración en la entrega final. Los tres puntos anteriores pasan, por lo
+> tanto, al alcance de la Etapa 2. El contrato de la API está en
+> [api-contrato.md](api-contrato.md). La implementación local de los repositorios se conserva
+> para las pruebas automatizadas, que no dependen de un servidor.
+>
+> El enunciado está escrito para una tienda. Se descartan el carrito, los precios, los pagos y
+> la consulta de compras, que no tienen equivalente en una biblioteca, y se adaptan sus reglas
+> de seguridad y consistencia a las reservas (ver el contrato, secciones 5 y 7).
+
 Queda fuera del alcance por depender de un servidor que avise a la aplicación:
 
 - Notificaciones push.
@@ -111,6 +123,29 @@ existen en el sistema (ejemplares y sus préstamos activos); hoy no se le muestr
 
 Tomado de la Universidad de Oviedo, cuyo catálogo informa cuántos ejemplares hay, si están disponibles
 y cuándo deben devolverse.
+
+> **Actualización — consigna de cátedra, punto 1.** El enunciado oficial pide que el catálogo se
+> pueda explorar **sin iniciar sesión**. Con eso, el catálogo queda así:
+>
+> - **Público:** listado y detalle, búsqueda, filtros por disciplina, editorial y disponibilidad,
+>   **novedades**, **destacados**, **orden** por título o por fecha de ingreso en los dos sentidos,
+>   y **paginado**. Cambiar un filtro o el orden vuelve a la primera página.
+> - **Sólo para socios:** la circulación, que el visitante no ve y la API no le devuelve. Son los
+>   ejemplares concretos, cuántos están libres y la fecha de la próxima devolución. Es el
+>   equivalente a los precios que una tienda oculta a los visitantes: se calcula a partir de los
+>   préstamos de otros socios. El visitante ve sólo si hay algún ejemplar disponible y la
+>   invitación a ingresar para reservar.
+> - **Novedad (RF-06):** un libro es novedad durante los días posteriores a su alta que fija la
+>   administración (30 por defecto, en la pantalla de configuración del sistema web). Antes eran
+>   "los cinco últimos", que no es un criterio: con cinco libros por año, una novedad podía tener
+>   meses.
+> - **Destacados:** los marca el personal desde el formulario de libro.
+> - **Portada y descripción:** campos nuevos y opcionales del libro, que se cargan desde el
+>   sistema web. Sin portada, la aplicación muestra un ícono.
+>
+> La división entre lo público y lo protegido se repite en la aplicación con dos contratos,
+> `CatalogoRepositorio` y `CirculacionRepositorio`. Los endpoints están en
+> [api-contrato.md](api-contrato.md), sección 5.
 
 ### 3.3. Reservas
 
@@ -343,6 +378,19 @@ Laravel: socios, libros, ejemplares, préstamos y reservas, con las mismas relac
 El detalle de los endpoints se define en la Etapa 3. Lo que esta etapa fija es el **contrato de los
 repositorios**, que es lo que la aplicación necesita para funcionar y lo que la API tendrá que
 satisfacer.
+
+> **Actualización.** Con la integración adelantada a esta etapa (ver 1.2), la columna "Etapa 3"
+> de la tabla anterior pasa a ser la de esta etapa, con las rutas definitivas bajo `/api/v1`:
+>
+> | Entidad | Endpoint |
+> |---|---|
+> | Sesión | `POST /sesiones`, `DELETE /sesiones/actual`, `POST /registro` |
+> | Socio | `GET /cuenta` |
+> | Libro y Ejemplar | `GET /catalogo/libros`, `GET /catalogo/libros/{id}`, `GET /catalogo/libros/{id}/circulacion` |
+> | Préstamo | `GET /prestamos`, `POST /prestamos/{id}/solicitudes-renovacion` |
+> | Reserva | `GET /reservas`, `POST /reservas`, `POST /reservas/{id}/cancelacion` |
+>
+> El detalle de cada uno está en [api-contrato.md](api-contrato.md).
 
 ### 5.5. Reglas de negocio replicadas
 
