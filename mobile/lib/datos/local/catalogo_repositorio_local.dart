@@ -1,3 +1,4 @@
+import '../../core/reglas/dias_habiles.dart';
 import '../modelos/ejemplar.dart';
 import '../modelos/libro.dart';
 import '../repositorios/catalogo_repositorio.dart';
@@ -109,10 +110,16 @@ class CatalogoRepositorioLocal implements CatalogoRepositorio {
     DateTime? proxima;
     if (disponibles == 0) {
       final ids = ejemplares.map((e) => e.idEjemplar).toSet();
+
+      // Sólo cuentan los vencimientos que todavía no pasaron. Un préstamo
+      // vencido y sin devolver no permite anunciar ninguna fecha: el ejemplar
+      // debería haber vuelto y no volvió, así que no se sabe cuándo estará.
+      // Anunciar su vencimiento sería prometer una fecha ya cumplida.
       final vencimientos =
           _base.prestamos
               .where((p) => p.estaActivo && ids.contains(p.idEjemplar))
               .map((p) => p.fechaVencimiento)
+              .where((fecha) => !DiasHabiles.estaVencido(fecha))
               .toList()
             ..sort();
 

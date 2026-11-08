@@ -230,17 +230,88 @@ void main() {
       expect(item.ejemplaresDisponibles, 2);
     });
 
-    test('sin ejemplares libres informa la próxima devolución', () async {
-      // El libro 9 tiene un solo ejemplar; se lo pone como prestado.
+    /// Deja el único ejemplar del libro 9 prestado, con el vencimiento indicado.
+    void prestarElUnicoEjemplarDelLibro9({required DateTime vence}) {
       final ejemplar = base.ejemplaresDeLibro(9).first;
       base.actualizarEjemplar(
         ejemplar.copiarCon(estado: EstadoEjemplar.prestado),
       );
+      base.prestamos.add(
+        Prestamo(
+          idPrestamo: 900,
+          idSocio: 1,
+          idEjemplar: ejemplar.idEjemplar,
+          tipo: TipoPrestamo.normal,
+          fechaRetiro: DateTime.now().subtract(const Duration(days: 10)),
+          fechaVencimiento: vence,
+          estado: EstadoPrestamo.activo,
+        ),
+      );
+    }
+
+    test('sin ejemplares libres informa la próxima devolución', () async {
+      final vence = DateTime.now().add(const Duration(days: 4));
+      prestarElUnicoEjemplarDelLibro9(vence: vence);
 
       final item = await catalogo.obtener(9);
 
       expect(item.hayDisponibles, isFalse);
+      expect(item.proximaDevolucion, vence);
     });
+
+    test(
+      'con el préstamo vencido no se anuncia ninguna fecha de devolución',
+      () async {
+        // El ejemplar debería haber vuelto y no volvió: no se sabe cuándo
+        // estará, así que anunciar su vencimiento sería prometer una fecha que
+        // ya pasó.
+        prestarElUnicoEjemplarDelLibro9(
+          vence: DateTime.now().subtract(const Duration(days: 6)),
+        );
+
+        final item = await catalogo.obtener(9);
+
+        expect(item.hayDisponibles, isFalse);
+        expect(item.proximaDevolucion, isNull);
+      },
+    );
+
+    test(
+      'entre varios ejemplares se anuncia el próximo que vuelve en término',
+      () async {
+        // El libro 1 tiene tres ejemplares: uno ya prestado por los datos
+        // sembrados y los otros dos se prestan acá, uno vencido y uno al día.
+        final libres = base
+            .ejemplaresDeLibro(1)
+            .where((e) => e.estaDisponible)
+            .toList();
+        final enTermino = DateTime.now().add(const Duration(days: 3));
+
+        for (final (indice, ejemplar) in libres.indexed) {
+          base.actualizarEjemplar(
+            ejemplar.copiarCon(estado: EstadoEjemplar.prestado),
+          );
+          base.prestamos.add(
+            Prestamo(
+              idPrestamo: 910 + indice,
+              idSocio: 1,
+              idEjemplar: ejemplar.idEjemplar,
+              tipo: TipoPrestamo.normal,
+              fechaRetiro: DateTime.now().subtract(const Duration(days: 12)),
+              fechaVencimiento: indice == 0
+                  ? DateTime.now().subtract(const Duration(days: 8))
+                  : enTermino,
+              estado: EstadoPrestamo.activo,
+            ),
+          );
+        }
+
+        final item = await catalogo.obtener(1);
+
+        expect(item.hayDisponibles, isFalse);
+        expect(item.proximaDevolucion, enTermino);
+      },
+    );
 
     test('las novedades vienen de la más reciente a la más antigua', () async {
       final novedades = await catalogo.novedades();
