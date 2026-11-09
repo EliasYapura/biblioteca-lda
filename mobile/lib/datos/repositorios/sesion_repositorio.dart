@@ -21,6 +21,12 @@ abstract interface class SesionRepositorio {
   Stream<Sesion?> get cambios;
 
   /// Restaura la sesión guardada en el dispositivo, si hay alguna y sigue siendo válida.
+  ///
+  /// Devuelve `null` si no hay ninguna o si ya no vale. Lanza [SinConexionExcepcion] o
+  /// [ErrorServidorExcepcion] si hay una guardada pero no se pudo verificar: en ese caso
+  /// la conserva, para volver a intentarlo.
+  ///
+  /// Con una sesión abierta, sirve también para traer los datos de la cuenta al día.
   Future<Sesion?> restaurar();
 
   /// Ingresa con usuario y contraseña (RF-02).

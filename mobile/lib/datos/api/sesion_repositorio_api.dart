@@ -34,8 +34,9 @@ class SesionRepositorioApi implements SesionRepositorio {
   /// token sigue valiendo y, de paso, trae los datos al día (una sanción nueva, el fin
   /// de una suspensión).
   ///
-  /// Sin conexión no se puede saber: se arranca sin sesión pero **se conserva el
-  /// token**, para que la próxima apertura con red la recupere sin volver a ingresar.
+  /// Sin conexión, o con el servidor caído, no se puede saber: se propaga el error y
+  /// **se conserva el token**, para recuperar la sesión cuando vuelva la red sin tener
+  /// que ingresar de nuevo.
   @override
   Future<Sesion?> restaurar() async {
     if (await _almacen.leerToken() == null) return null;
@@ -51,10 +52,6 @@ class SesionRepositorioApi implements SesionRepositorio {
     } on AccesoDenegadoExcepcion {
       // La cuenta o la ficha se dieron de baja después de ingresar.
       await _almacen.borrarToken();
-    } on SinConexionExcepcion {
-      // Se conserva el token.
-    } on ErrorServidorExcepcion {
-      // Se conserva el token.
     }
 
     return null;

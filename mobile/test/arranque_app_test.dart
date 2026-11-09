@@ -39,6 +39,7 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
+        retry: sinReintentosAutomaticos,
         overrides: [
           preferenciasProvider.overrideWithValue(preferencias),
           // Sin servidor: el recorrido usa los datos ficticios.

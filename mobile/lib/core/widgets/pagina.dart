@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../../datos/repositorios/excepciones.dart';
+import 'error_con_reintento.dart';
+
 /// Encabezado y cuerpo comunes a las pantallas de la aplicación.
 ///
 /// Centraliza el margen lateral, el área segura y el estilo del título, para que todas
@@ -12,6 +15,7 @@ class Pagina extends StatelessWidget {
     this.subtitulo,
     this.acciones = const [],
     this.desplazable = true,
+    this.alRefrescar,
     super.key,
   });
 
@@ -23,6 +27,29 @@ class Pagina extends StatelessWidget {
   /// Si el cuerpo se envuelve en un desplazador. Las pantallas que ya traen su propia
   /// lista desplazable pasan `false`.
   final bool desplazable;
+
+  /// Qué hacer al deslizar hacia abajo desde el principio de la página, o `null` si la
+  /// página no se actualiza así. Sólo se usa con [desplazable].
+  ///
+  /// Los datos del socio cambian también desde el sistema web —una renovación aprobada,
+  /// un préstamo registrado en el mostrador—, y es la forma de traerlos sin salir de la
+  /// pantalla. También sirve para reintentar después de un error de conexión.
+  final Future<void> Function()? alRefrescar;
+
+  /// Actualiza y, si no se pudo, lo avisa sin quitar lo que ya estaba en pantalla.
+  Future<void> _refrescar(BuildContext context) async {
+    try {
+      await alRefrescar!();
+    } catch (e) {
+      if (!context.mounted) return;
+      ShadToaster.of(context).show(
+        ShadToast.destructive(
+          title: Text(tituloDeError(e, 'No pudimos actualizar')),
+          description: Text(mensajeDeError(e)),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,12 +88,25 @@ class Pagina extends StatelessWidget {
         children: [
           encabezado,
           Expanded(
-            child: desplazable
+            child: !desplazable
+                ? child
+                : alRefrescar == null
                 ? SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                     child: child,
                   )
-                : child,
+                : RefreshIndicator(
+                    onRefresh: () => _refrescar(context),
+                    color: tema.colorScheme.primary,
+                    backgroundColor: tema.colorScheme.card,
+                    child: SingleChildScrollView(
+                      // Para poder deslizar aunque el contenido entre en la pantalla,
+                      // como un error o una lista vacía.
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                      child: child,
+                    ),
+                  ),
           ),
         ],
       ),

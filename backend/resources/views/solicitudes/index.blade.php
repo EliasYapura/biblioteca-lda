@@ -3,17 +3,11 @@
 @section('title', 'Solicitudes de renovación')
 
 @section('content')
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <div>
-            <h1 class="h3 mb-1">Solicitudes de renovación</h1>
-            <p class="text-muted mb-0">
-                Pedidos que los socios hacen desde la aplicación móvil. La renovación se
-                aplica recién cuando se aprueba la solicitud.
-            </p>
-        </div>
-    </div>
-
-    @include('partials.alertas')
+    {{-- El título y los mensajes de éxito o error los muestra el layout. --}}
+    <p class="text-muted mb-3">
+        Pedidos que los socios hacen desde la aplicación móvil. La renovación se
+        aplica recién cuando se aprueba la solicitud.
+    </p>
 
     <ul class="nav nav-tabs mb-3">
         <li class="nav-item">

@@ -153,6 +153,19 @@ void main() {
       expect(motivo, contains('Ya pediste'));
     });
 
+    test('después de un rechazo no se puede volver a solicitar', () {
+      final item = _item(conSolicitudRechazada: true);
+
+      final motivo = ReglasBiblioteca.motivoNoPuedeSolicitarRenovacion(
+        item: item,
+        socio: _socio(),
+        prestamosDelSocio: [item.prestamo],
+        momento: ahora,
+      );
+
+      expect(motivo, contains('ya rechazó'));
+    });
+
     test('un socio suspendido no puede solicitar', () {
       final item = _item();
 
@@ -224,6 +237,7 @@ Ejemplar _ejemplar() => Ejemplar(
 PrestamoDetallado _item({
   bool renovado = false,
   bool conSolicitudPendiente = false,
+  bool conSolicitudRechazada = false,
 }) => PrestamoDetallado(
   prestamo: Prestamo(
     idPrestamo: 1,
@@ -246,13 +260,15 @@ PrestamoDetallado _item({
     disciplina: 'Pruebas',
     fechaAlta: DateTime(2025),
   ),
-  solicitud: conSolicitudPendiente
+  solicitud: conSolicitudPendiente || conSolicitudRechazada
       ? SolicitudRenovacion(
           idSolicitud: 1,
           idPrestamo: 1,
           idSocio: 1,
           fechaSolicitud: DateTime(2026, 3, 9),
-          estado: EstadoSolicitud.pendiente,
+          estado: conSolicitudRechazada
+              ? EstadoSolicitud.rechazada
+              : EstadoSolicitud.pendiente,
         )
       : null,
 );

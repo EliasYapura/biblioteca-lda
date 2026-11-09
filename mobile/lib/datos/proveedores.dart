@@ -47,6 +47,17 @@ enum FuenteDatos {
 /// Fuente de datos de esta ejecución. Las pruebas la sobrescriben.
 final fuenteDatosProvider = Provider<FuenteDatos>((ref) => FuenteDatos.delEntorno);
 
+/// Política de reintentos de los providers: ninguno automático. Se pasa al
+/// `ProviderScope` de la aplicación.
+///
+/// Por defecto, Riverpod vuelve a ejecutar hasta diez veces una consulta que falló,
+/// con esperas crecientes, y mientras tanto la muestra como "cargando". Sin conexión,
+/// el socio vería el esqueleto de carga cerca de un minuto antes de enterarse de qué
+/// pasa, y la aplicación seguiría golpeando al servidor por su cuenta. Acá cada error
+/// se muestra enseguida con su botón "Reintentar", y las listas se actualizan
+/// deslizando hacia abajo: reintentar lo decide el socio.
+Duration? sinReintentosAutomaticos(int intentos, Object error) => null;
+
 /// Lo provee `main()` después de inicializar [SharedPreferences].
 final preferenciasProvider = Provider<SharedPreferences>(
   (ref) => throw UnimplementedError(

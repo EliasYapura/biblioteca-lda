@@ -385,13 +385,19 @@ sistema web (corrección de cátedra sobre RF-12).
   - ya hay una solicitud pendiente para el préstamo;
   - el préstamo ya fue renovado o venció;
   - el socio está suspendido o sancionado;
-  - el socio tiene otros préstamos vencidos.
+  - el socio tiene otros préstamos vencidos;
+  - la biblioteca ya rechazó una solicitud de ese préstamo.
 - `404`
 
 Las reglas del socio (suspensión, sanción, otros vencidos) son las de RF-12. Las aplica el
 servidor, no sólo la aplicación: un pedido directo a la API no las puede saltear. Se vuelven a
 verificar al aprobar, porque mientras tanto el socio pudo quedar sancionado. La renovación
 directa desde el mostrador conserva la regla del sistema original, que sólo mira el préstamo.
+
+La renovación se pide **una sola vez por préstamo**: un rechazo es definitivo para el socio.
+Sin ese límite podría volver a pedirla hasta el vencimiento, y el personal tendría que rechazar
+cada pedido. Si las circunstancias cambian, el personal puede renovar el préstamo desde el
+mostrador.
 
 ### 6.4. `GET /solicitudes-renovacion` ✅
 

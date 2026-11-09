@@ -199,7 +199,7 @@ biblioteca. La aplicación le permite **pedirla**, respetando las reglas vigente
 > respuesta, y la aprueba o la rechaza indicando el motivo. Recién al aprobarla se ejecuta la
 > renovación real, con la misma operación que usa el mostrador.
 >
-> Tres decisiones que conviene poder justificar:
+> Cuatro decisiones que conviene poder justificar:
 >
 > - **El plazo se cuenta desde la aprobación**, no desde la solicitud: los 7 días hábiles empiezan a
 >   correr cuando la biblioteca efectivamente concede la renovación.
@@ -207,6 +207,10 @@ biblioteca. La aplicación le permite **pedirla**, respetando las reglas vigente
 >   devolverse o renovarse desde el mostrador, así que la verificación que decide es la última.
 > - **El operador conserva la renovación directa** desde la pantalla del préstamo. La aprobación es
 >   el camino del socio, no un trámite que se le agrega al personal.
+> - **Se pide una sola vez por préstamo.** Si la biblioteca la rechaza, el socio no puede volver a
+>   pedirla: de lo contrario podría insistir hasta el vencimiento y el personal tendría que rechazar
+>   cada pedido. El socio ve el motivo del rechazo y la indicación de consultar en la biblioteca; si
+>   algo cambia, el personal puede renovar desde el mostrador.
 >
 > El aviso al personal es la bandeja con su contador, no una notificación empujada al dispositivo:
 > para eso haría falta que el servidor avise a la aplicación, infraestructura que el sistema no

@@ -20,6 +20,7 @@ Future<void> main() async {
 
   runApp(
     ProviderScope(
+      retry: sinReintentosAutomaticos,
       overrides: [preferenciasProvider.overrideWithValue(preferencias)],
       child: const AppBiblioteca(),
     ),

@@ -79,8 +79,10 @@ final resumenCuentaProvider = Provider<AsyncValue<ResumenCuenta>>((ref) {
   final novedades = ref.watch(novedadesProvider);
   final socio = ref.watch(sesionProvider)?.socio;
 
+  // Un error sólo reemplaza al panel si no había nada cargado: si falla una
+  // actualización, se sigue mostrando lo último que se obtuvo.
   for (final consulta in <AsyncValue<Object>>[prestamos, reservas, novedades]) {
-    if (consulta.hasError) {
+    if (consulta.hasError && !consulta.hasValue) {
       return AsyncValue.error(
         consulta.error!,
         consulta.stackTrace ?? StackTrace.empty,
@@ -124,5 +126,35 @@ extension RefrescoDeCuenta on WidgetRef {
     invalidate(novedadesProvider);
     invalidate(libroProvider);
     invalidate(circulacionProvider);
+  }
+
+  /// Vuelve a consultar la cuenta entera y espera la respuesta: es lo que hace deslizar
+  /// hacia abajo en el panel, los préstamos, las reservas y el perfil.
+  ///
+  /// Espera todas las consultas aunque alguna falle, y después propaga el primer error
+  /// para que la pantalla avise que no pudo actualizar. Lo ya cargado se sigue
+  /// mostrando: sin conexión, el socio igual quiere ver cuándo vence cada libro.
+  Future<void> actualizarCuenta() async {
+    refrescarCuenta();
+
+    Object? primerError;
+    Future<void> consultar(Future<Object?> consulta) async {
+      try {
+        await consulta;
+      } catch (e) {
+        primerError ??= e;
+      }
+    }
+
+    await Future.wait([
+      consultar(read(sesionProvider.notifier).actualizar()),
+      consultar(read(prestamosActivosProvider.future)),
+      consultar(read(prestamosHistorialProvider.future)),
+      consultar(read(reservasPendientesProvider.future)),
+      consultar(read(reservasHistorialProvider.future)),
+      consultar(read(novedadesProvider.future)),
+    ]);
+
+    if (primerError case final error?) throw error;
   }
 }

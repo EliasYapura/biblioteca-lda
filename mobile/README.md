@@ -73,7 +73,7 @@ del día en que se ejecuta, para que el escenario siempre tenga sentido.
 flutter test
 ```
 
-Son 209 pruebas, repartidas en quince archivos:
+Son 219 pruebas, repartidas en quince archivos:
 
 | Archivo | Qué cubre |
 |---|---|
@@ -91,7 +91,7 @@ Son 209 pruebas, repartidas en quince archivos:
 | `test/catalogo_api_test.dart` | Los repositorios del catálogo y la circulación sobre la API, contra respuestas con la forma del backend |
 | `test/sesion_api_test.dart` | La sesión sobre la API: token guardado, restaurado y revocado, registro con DNI y correo, y la sesión vencida que se cierra sola con un aviso |
 | `test/prestamo_api_test.dart` | Los repositorios de préstamos, solicitudes y reservas sobre la API: parámetros, fechas y errores |
-| `test/flujo_api_test.dart` | La aplicación completa en modo API contra un servidor simulado: visitante, ingreso, reserva, renovación, sesión revocada y falta de conexión |
+| `test/flujo_api_test.dart` | La aplicación completa en modo API contra un servidor simulado: visitante, ingreso, reserva, renovación, sesión revocada, rechazos del servidor y falta de conexión en cada pantalla, al actualizar y al abrir la aplicación |
 
 Las pruebas no dependen de un servidor ni de un dispositivo. Las de pantallas usan los datos
 locales o un servidor simulado (`test/apoyo/servidor_simulado.dart`) que responde con la
@@ -178,11 +178,27 @@ Con la API, la sesión es un token de Sanctum por dispositivo:
   Keystore), nunca en las preferencias en texto plano. La copia de seguridad automática de
   Android está desactivada: el token no tiene que terminar en una copia en la nube.
 - Al abrir la aplicación se valida contra el servidor (`GET /cuenta`). Sin conexión se arranca
-  sin sesión pero el token se conserva, para recuperarla en la próxima apertura con red.
+  como visitante pero el token se conserva, y el catálogo ofrece "Recuperar sesión" para
+  retomarla cuando vuelva la red, sin escribir de nuevo la contraseña.
 - Si el servidor rechaza el token en cualquier pedido —venció o lo revocaron, por ejemplo al
   cambiar la contraseña—, la sesión se cierra sola y la pantalla de ingreso explica por qué.
 - Cerrar la sesión revoca el token en el servidor. Si no hay conexión, se borra igual del
   teléfono.
+
+### Sin conexión y errores del servidor
+
+- Toda pantalla que no puede cargar muestra un mensaje legible —nunca el texto técnico de una
+  excepción— y un botón "Reintentar". La falta de conexión se distingue del resto con su propio
+  ícono y el título "Sin conexión", porque es lo único que el socio puede resolver por su cuenta.
+- El panel, los préstamos, las reservas y el perfil se actualizan deslizando hacia abajo: así
+  aparece, por ejemplo, una renovación aprobada desde el sistema web. Si no hay red, se sigue
+  mostrando lo último que se cargó y un aviso dice que no se pudo actualizar.
+- Si al pedir una renovación o cancelar una reserva se corta la conexión, se avisa y el botón
+  queda disponible para volver a intentar. Si el servidor la rechaza, se muestra su motivo y se
+  vuelve a consultar la cuenta: algo cambió desde que se cargó la pantalla.
+- No hay reintentos automáticos (`sinReintentosAutomaticos` en `lib/datos/proveedores.dart`).
+  Riverpod, por defecto, repite hasta diez veces una consulta fallida y la muestra como
+  "cargando" mientras tanto: sin red, el socio esperaría cerca de un minuto para enterarse.
 
 ### Dirección del servidor
 

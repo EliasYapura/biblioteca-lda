@@ -9,6 +9,7 @@ import '../../../core/reglas/reglas_biblioteca.dart';
 import '../../../core/router/rutas.dart';
 import '../../../core/tema/tema_app.dart';
 import '../../../core/widgets/dialogo.dart';
+import '../../../core/widgets/error_con_reintento.dart';
 import '../../../datos/modelos/ejemplar.dart';
 import '../../../datos/modelos/libro.dart';
 import '../../../datos/proveedores.dart';
@@ -100,25 +101,10 @@ class _ErrorDelLibro extends StatelessWidget {
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ShadAlert.destructive(
-          icon: Icon(
-            error is SinConexionExcepcion
-                ? LucideIcons.wifiOff
-                : LucideIcons.circleAlert,
-          ),
-          title: const Text('No pudimos cargar el libro'),
-          description: Text(mensajeDeError(error)),
-        ),
-        const SizedBox(height: 12),
-        ShadButton.outline(
-          leading: const Icon(LucideIcons.refreshCw, size: 15),
-          onPressed: onReintentar,
-          child: const Text('Reintentar'),
-        ),
-      ],
+    return ErrorConReintento(
+      titulo: 'No pudimos cargar el libro',
+      error: error,
+      onReintentar: onReintentar,
     );
   }
 }
@@ -270,21 +256,10 @@ class _Circulacion extends ConsumerWidget {
           _BloqueReserva(libro: libro, circulacion: value),
         ],
       ),
-      AsyncError(:final error) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ShadAlert.destructive(
-            icon: const Icon(LucideIcons.circleAlert),
-            title: const Text('No pudimos consultar los ejemplares'),
-            description: Text(mensajeDeError(error)),
-          ),
-          const SizedBox(height: 10),
-          ShadButton.outline(
-            leading: const Icon(LucideIcons.refreshCw, size: 15),
-            onPressed: () => ref.invalidate(circulacionProvider(libro.idLibro)),
-            child: const Text('Reintentar'),
-          ),
-        ],
+      AsyncError(:final error) => ErrorConReintento(
+        titulo: 'No pudimos consultar los ejemplares',
+        error: error,
+        onReintentar: () => ref.invalidate(circulacionProvider(libro.idLibro)),
       ),
       _ => const Padding(
         padding: EdgeInsets.symmetric(vertical: 16),

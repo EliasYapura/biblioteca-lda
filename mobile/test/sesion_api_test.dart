@@ -109,13 +109,17 @@ void main() {
       expect(await almacen.leerToken(), isNull);
     });
 
-    test('sin conexión arranca sin sesión pero conserva el token', () async {
+    test('sin conexión avisa que no pudo verificarla y conserva el token', () async {
       await repositorio().ingresar(nombreUsuario: 'lramirez', password: 'clave');
       final token = await almacen.leerToken();
       servidor.sinRed = true;
 
-      expect(await repositorio().restaurar(), isNull);
-      expect(await almacen.leerToken(), token, reason: 'Con red, la próxima apertura la recupera.');
+      // No es lo mismo que no tener sesión: hay una, pero no se sabe si sigue valiendo.
+      await expectLater(repositorio().restaurar(), throwsA(isA<SinConexionExcepcion>()));
+      expect(await almacen.leerToken(), token, reason: 'Con red, se recupera sin volver a ingresar.');
+
+      servidor.sinRed = false;
+      expect(await repositorio().restaurar(), isNotNull);
     });
   });
 

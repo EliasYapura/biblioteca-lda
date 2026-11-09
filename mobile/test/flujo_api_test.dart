@@ -37,7 +37,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> montar(WidgetTester tester) async {
+  Future<void> montar(WidgetTester tester, {AlmacenCredenciales? almacen}) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -45,13 +45,16 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
+        // Una montura nueva es una aplicación recién abierta: sin estado de la anterior.
+        key: UniqueKey(),
+        retry: sinReintentosAutomaticos,
         overrides: [
           preferenciasProvider.overrideWithValue(preferencias),
           fuenteDatosProvider.overrideWithValue(FuenteDatos.api),
           // Lo único simulado: la red y el almacén seguro, que no existen fuera de un
           // dispositivo.
           clienteHttpProvider.overrideWithValue(servidor.cliente),
-          almacenCredencialesProvider.overrideWithValue(AlmacenCredencialesEnMemoria()),
+          almacenCredencialesProvider.overrideWithValue(almacen ?? AlmacenCredencialesEnMemoria()),
           servicioAvisosProvider.overrideWithValue(ServicioAvisosNulo()),
         ],
         child: const AppBiblioteca(),
@@ -147,6 +150,18 @@ void main() {
     expect(find.textContaining('se registra una sanción'), findsOneWidget);
   });
 
+  testWidgets('una renovación rechazada muestra el motivo y no se puede volver a pedir', (tester) async {
+    servidor.rechazarRenovacion('Hay otro socio esperando este libro.');
+    await montar(tester);
+    await ingresar(tester);
+    await irA(tester, 'Préstamos');
+
+    expect(find.text('Renovación rechazada'), findsOneWidget);
+    expect(find.text('Hay otro socio esperando este libro.'), findsOneWidget);
+    expect(find.textContaining('ya rechazó la renovación'), findsOneWidget);
+    expect(find.widgetWithText(ShadButton, 'Solicitar renovación'), findsNothing);
+  });
+
   testWidgets('el vencimiento se muestra en hora de la biblioteca', (tester) async {
     await montar(tester);
     await ingresar(tester);
@@ -185,5 +200,130 @@ void main() {
     await pulsar(tester, find.text('Reintentar'));
 
     expect(find.text('Redes de Computadoras'), findsOneWidget);
+  });
+
+  group('sin conexión', () {
+    final barra = find.byType(NavigationBar);
+
+    Future<void> deslizarParaActualizar(WidgetTester tester) async {
+      await tester.fling(find.byType(RefreshIndicator), const Offset(0, 400), 1000);
+      await asentar(tester);
+    }
+
+    testWidgets('el panel lo dice en lugar del error técnico y permite reintentar', (tester) async {
+      await montar(tester);
+      servidor.sinRespuestaEn.add('prestamos');
+      await ingresar(tester);
+
+      expect(find.text('Sin conexión'), findsOneWidget);
+      expect(find.textContaining('No pudimos conectarnos'), findsOneWidget);
+      expect(find.textContaining('Excepcion'), findsNothing);
+
+      servidor.sinRespuestaEn.clear();
+      await pulsar(tester, find.text('Reintentar'));
+
+      expect(find.text('Libros en tu poder'), findsOneWidget);
+    });
+
+    testWidgets('el historial que no cargó se puede reintentar', (tester) async {
+      await montar(tester);
+      await ingresar(tester);
+      servidor.sinRed = true;
+      await irA(tester, 'Préstamos');
+      await pulsar(tester, find.text('Historial'));
+
+      expect(find.text('Sin conexión'), findsOneWidget);
+
+      servidor.sinRed = false;
+      await pulsar(tester, find.text('Reintentar'));
+
+      expect(find.text('Todavía no devolviste ningún libro'), findsOneWidget);
+    });
+
+    testWidgets('al actualizar sin red se conservan los préstamos ya cargados', (tester) async {
+      await montar(tester);
+      await ingresar(tester);
+      await irA(tester, 'Préstamos');
+      servidor.sinRed = true;
+
+      await deslizarParaActualizar(tester);
+
+      // El socio sigue viendo cuándo vence lo que tiene, y un aviso dice por qué no se
+      // actualizó.
+      expect(find.text('Estructuras de Datos y Algoritmos'), findsOneWidget);
+      expect(find.text('Sin conexión'), findsOneWidget);
+    });
+
+    testWidgets('pedir la renovación sin red lo avisa y permite volver a intentar', (tester) async {
+      await montar(tester);
+      await ingresar(tester);
+      await irA(tester, 'Préstamos');
+      servidor.sinRed = true;
+
+      await pulsar(tester, find.widgetWithText(ShadButton, 'Solicitar renovación'));
+      await pulsar(tester, find.widgetWithText(ShadButton, 'Solicitar'));
+
+      expect(find.text('Sin conexión'), findsOneWidget);
+      final boton = tester.widget<ShadButton>(find.widgetWithText(ShadButton, 'Solicitar renovación'));
+      expect(boton.onPressed, isNotNull);
+    });
+
+    testWidgets('al abrir sin red conserva la sesión y la recupera cuando vuelve', (tester) async {
+      await montar(tester);
+      await ingresar(tester);
+      final token = servidor.tokenVigente!;
+
+      // Se cierra la aplicación y se vuelve a abrir sin conexión.
+      servidor.sinRed = true;
+      await montar(tester, almacen: AlmacenCredencialesEnMemoria(tokenInicial: token));
+
+      expect(barra, findsNothing);
+      expect(find.text('Tu sesión sigue guardada'), findsOneWidget);
+
+      servidor.sinRed = false;
+      await pulsar(tester, find.text('Recuperar sesión'));
+
+      expect(barra, findsOneWidget);
+      expect(find.text('Tu sesión sigue guardada'), findsNothing);
+      expect(servidor.pedidosA('POST', 'sesiones'), hasLength(1), reason: 'Sin volver a ingresar.');
+    });
+
+    testWidgets('si la sesión guardada ya no vale, lleva al ingreso y lo explica', (tester) async {
+      servidor.sinRed = true;
+      await montar(tester, almacen: AlmacenCredencialesEnMemoria(tokenInicial: '9|revocado'));
+
+      servidor.sinRed = false;
+      await pulsar(tester, find.text('Recuperar sesión'));
+
+      expect(find.text('Sesión cerrada'), findsOneWidget);
+    });
+  });
+
+  testWidgets('un rechazo del servidor se muestra y vuelve a consultar los préstamos', (tester) async {
+    await montar(tester);
+    await ingresar(tester);
+    await irA(tester, 'Préstamos');
+    // La biblioteca lo sancionó después de que abrió la aplicación.
+    servidor.sancionado = true;
+    final consultasPrevias = servidor.pedidosA('GET', 'prestamos').length;
+
+    await pulsar(tester, find.widgetWithText(ShadButton, 'Solicitar renovación'));
+    await pulsar(tester, find.widgetWithText(ShadButton, 'Solicitar'));
+
+    expect(find.text('No se pudo solicitar'), findsOneWidget);
+    expect(find.textContaining('sancionado'), findsOneWidget);
+    expect(servidor.pedidosA('GET', 'prestamos').length, greaterThan(consultasPrevias));
+  });
+
+  testWidgets('deslizar hacia abajo trae la cuenta al día', (tester) async {
+    await montar(tester);
+    await ingresar(tester);
+    final previas = servidor.pedidosA('GET', 'cuenta').length;
+
+    await tester.fling(find.byType(RefreshIndicator), const Offset(0, 400), 1000);
+    await asentar(tester);
+
+    expect(servidor.pedidosA('GET', 'cuenta').length, previas + 1);
+    expect(find.text('Libros en tu poder'), findsOneWidget);
   });
 }

@@ -135,7 +135,8 @@ class ReglasBiblioteca {
   ///
   /// Desde la aplicación la renovación no se aplica sola: queda una solicitud que
   /// resuelve la biblioteca. Además de las condiciones de la renovación en sí, no se
-  /// puede pedir dos veces lo mismo mientras haya un pedido sin resolver.
+  /// puede pedir dos veces lo mismo mientras haya un pedido sin resolver, ni volver a
+  /// pedir lo que la biblioteca ya rechazó.
   static String? motivoNoPuedeSolicitarRenovacion({
     required PrestamoDetallado item,
     required Socio socio,
@@ -147,12 +148,22 @@ class ReglasBiblioteca {
           'revisando.';
     }
 
-    return motivoNoRenovable(
+    final motivo = motivoNoRenovable(
       prestamo: item.prestamo,
       socio: socio,
       prestamosDelSocio: prestamosDelSocio,
       momento: momento,
     );
+    if (motivo != null) return motivo;
+
+    // Se pide una sola vez por préstamo: un rechazo es definitivo para el socio. El
+    // personal todavía puede renovarlo desde el mostrador si algo cambia.
+    if (item.solicitud?.fueRechazada ?? false) {
+      return 'La biblioteca ya rechazó la renovación de este préstamo. Se pide una '
+          'sola vez: si necesitás más tiempo, consultá en la biblioteca.';
+    }
+
+    return null;
   }
 
   /// Nueva fecha de vencimiento que tendría el préstamo al renovarse hoy.

@@ -7,6 +7,7 @@ import '../../../core/reglas/dias_habiles.dart';
 import '../../../core/reglas/reglas_biblioteca.dart';
 import '../../../core/tema/tema_app.dart';
 import '../../../core/widgets/dialogo.dart';
+import '../../../core/widgets/error_con_reintento.dart';
 import '../../../datos/modelos/prestamo.dart';
 import '../../../datos/proveedores.dart';
 import '../../../datos/repositorios/excepciones.dart';
@@ -82,12 +83,20 @@ class _TarjetaPrestamoState extends ConsumerState<TarjetaPrestamo> {
           ),
         ),
       );
-    } on ReglaNegocioExcepcion catch (e) {
+    } catch (e) {
       if (!mounted) return;
+
+      // El servidor tiene la última palabra: si rechazó el pedido, el préstamo cambió
+      // desde que se cargó la lista —lo renovaron en el mostrador, o el socio quedó
+      // sancionado—, y se vuelve a consultar para mostrar lo vigente.
+      if (e is ReglaNegocioExcepcion || e is NoEncontradoExcepcion) {
+        ref.refrescarCuenta();
+      }
+
       ShadToaster.of(context).show(
         ShadToast.destructive(
-          title: const Text('No se pudo solicitar'),
-          description: Text(e.mensaje),
+          title: Text(tituloDeError(e, 'No se pudo solicitar')),
+          description: Text(mensajeDeError(e)),
         ),
       );
     } finally {

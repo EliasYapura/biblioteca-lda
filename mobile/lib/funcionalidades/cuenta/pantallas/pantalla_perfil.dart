@@ -14,6 +14,7 @@ import '../../../core/widgets/pagina.dart';
 import '../../../datos/modelos/socio.dart';
 import '../../acceso/estado/sesion_estado.dart';
 import '../../prestamos/estado/prestamos_estado.dart';
+import '../estado/panel_estado.dart';
 
 /// Perfil del socio y estado de su sanción (RF-17).
 class PantallaPerfil extends ConsumerWidget {
@@ -31,6 +32,7 @@ class PantallaPerfil extends ConsumerWidget {
     return Pagina(
       titulo: 'Mi perfil',
       subtitulo: sesion.usuario.nombreUsuario,
+      alRefrescar: ref.actualizarCuenta,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

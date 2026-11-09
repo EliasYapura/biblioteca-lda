@@ -111,9 +111,6 @@ class SolicitudRenovacionService
     }
 
     /**
-     * Cantidad de solicitudes esperando resolución, para el aviso del menú.
-     */
-    /**
      * Motivo por el que el socio no puede pedir la renovación de este préstamo, o null.
      *
      * Suma a las reglas del préstamo (una sola renovación, antes del vencimiento) las
@@ -121,12 +118,35 @@ class SolicitudRenovacionService
      * otros préstamos vencidos. La aplicación las muestra antes de pedir, pero quien
      * decide es el servidor: un pedido directo a la API no las puede saltear.
      *
+     * Además, se pide una sola vez por préstamo: si la biblioteca la rechazó, no se
+     * puede volver a pedir. Sin este límite el socio podría insistir hasta el
+     * vencimiento, y el personal tendría que rechazar cada pedido. Si las circunstancias
+     * cambian, el personal puede renovarlo igual desde el mostrador.
+     *
      * La renovación desde el mostrador (PrestamoService::renovar) conserva la regla del
      * sistema original, que sólo mira el préstamo.
      */
     public function motivoNoRenovable(Prestamo $prestamo): ?string
     {
-        return $prestamo->motivoNoRenovable() ?? $this->motivoDelSocio($prestamo);
+        return $prestamo->motivoNoRenovable()
+            ?? $this->motivoDelSocio($prestamo)
+            ?? $this->motivoPorRechazoPrevio($prestamo);
+    }
+
+    /**
+     * La biblioteca ya rechazó un pedido de renovación de este préstamo.
+     *
+     * Usa las solicitudes ya cargadas si las hay, para que el portal no haga una
+     * consulta por préstamo.
+     */
+    private function motivoPorRechazoPrevio(Prestamo $prestamo): ?string
+    {
+        $rechazada = $prestamo->solicitudesRenovacion
+            ->contains('estado', SolicitudRenovacion::ESTADO_RECHAZADA);
+
+        return $rechazada
+            ? 'La biblioteca ya rechazó la renovación de este préstamo. Se pide una sola vez: si necesitás más tiempo, consultá en la biblioteca.'
+            : null;
     }
 
     private function motivoDelSocio(Prestamo $prestamo): ?string
@@ -148,6 +168,9 @@ class SolicitudRenovacionService
         return $otrosVencidos ? 'El socio tiene otros préstamos vencidos sin devolver.' : null;
     }
 
+    /**
+     * Cantidad de solicitudes esperando resolución, para el aviso del menú.
+     */
     public function cantidadPendientes(): int
     {
         return SolicitudRenovacion::query()->pendientes()->count();

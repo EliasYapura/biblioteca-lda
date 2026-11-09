@@ -18,6 +18,9 @@ class ServidorSimulado {
 
   String? tokenVigente;
   bool sinRed = false;
+
+  /// Rutas que no responden, como si la red se cortara justo en ese pedido.
+  final Set<String> sinRespuestaEn = {};
   bool sancionado = false;
 
   int _tokens = 0;
@@ -66,13 +69,30 @@ class ServidorSimulado {
       ..['dias_retraso'] = 2;
   }
 
+  /// La biblioteca rechazó la renovación del préstamo activo, con [motivo].
+  void rechazarRenovacion(String motivo) {
+    final solicitud = {
+      'id_solicitud': _proximaSolicitud++,
+      'id_prestamo': 1,
+      'id_socio': 1,
+      'fecha_solicitud': _fecha(-1),
+      'estado': 'rechazada',
+      'fecha_resolucion': _fecha(0),
+      'motivo_resolucion': motivo,
+    };
+    _solicitudes.insert(0, solicitud);
+    _prestamos.first['solicitud_renovacion'] = solicitud;
+  }
+
   late final http.Client cliente = MockClient(_responder);
 
   Future<http.Response> _responder(http.Request pedido) async {
     if (sinRed) throw const SocketException('Network is unreachable');
-    pedidos.add(pedido);
 
     final ruta = pedido.url.path.replaceFirst('/api/v1/', '');
+    if (sinRespuestaEn.contains(ruta)) throw const SocketException('Connection reset');
+    pedidos.add(pedido);
+
     final parametros = pedido.url.queryParameters;
     final cuerpo = pedido.body.isEmpty
         ? const <String, dynamic>{}
@@ -137,6 +157,9 @@ class ServidorSimulado {
       if (prestamo == null) return _error(404, 'no_encontrado', 'El recurso solicitado no existe.');
       if (sancionado) {
         return _regla('El socio está sancionado y no puede renovar préstamos.');
+      }
+      if (_solicitudes.any((s) => s['id_prestamo'] == id && s['estado'] == 'rechazada')) {
+        return _regla('La biblioteca ya rechazó la renovación de este préstamo.');
       }
       final solicitud = {
         'id_solicitud': _proximaSolicitud++,

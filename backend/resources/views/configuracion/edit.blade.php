@@ -3,10 +3,8 @@
 @section('title', 'Configuración')
 
 @section('content')
-    <h1 class="h3 mb-1">Configuración</h1>
+    {{-- El título y los mensajes de éxito o error los muestra el layout. --}}
     <p class="text-muted">Parámetros de la biblioteca que define la administración.</p>
-
-    @include('partials.alertas')
 
     <div class="row">
         <div class="col-lg-7">

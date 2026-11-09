@@ -4,8 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../core/router/rutas.dart';
+import '../../../core/widgets/error_con_reintento.dart';
 import '../../../core/widgets/esqueletos.dart';
 import '../../../core/widgets/pagina.dart';
+import '../../cuenta/estado/panel_estado.dart';
 import '../estado/reservas_estado.dart';
 import '../widgets/tarjeta_reserva.dart';
 
@@ -25,6 +27,7 @@ class _PantallaReservasState extends ConsumerState<PantallaReservas> {
     return Pagina(
       titulo: 'Mis reservas',
       subtitulo: 'Un ejemplar por libro, retirándolo en la fecha acordada',
+      alRefrescar: ref.actualizarCuenta,
       child: ShadTabs<String>(
         value: _pestania,
         onChanged: (valor) => setState(() => _pestania = valor),
@@ -53,7 +56,7 @@ class _Pendientes extends ConsumerWidget {
     final pendientes = ref.watch(reservasPendientesProvider);
 
     return switch (pendientes) {
-      AsyncData(:final value) when value.isEmpty => Column(
+      AsyncValue(:final value?) when value.isEmpty => Column(
         children: [
           const EstadoVacio(
             icono: LucideIcons.bookmark,
@@ -67,14 +70,21 @@ class _Pendientes extends ConsumerWidget {
           ),
         ],
       ),
-      AsyncData(:final value) => Column(
+      AsyncValue(:final value?) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 12),
           for (final item in value) TarjetaReserva(item: item),
         ],
       ),
-      AsyncError(:final error) => _Error(error: error),
+      AsyncError(:final error) => Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: ErrorConReintento(
+          titulo: 'No pudimos cargar tus reservas',
+          error: error,
+          onReintentar: () => ref.invalidate(reservasPendientesProvider),
+        ),
+      ),
       _ => const EsqueletoListaOperaciones(),
     };
   }
@@ -88,35 +98,26 @@ class _Historial extends ConsumerWidget {
     final historial = ref.watch(reservasHistorialProvider);
 
     return switch (historial) {
-      AsyncData(:final value) when value.isEmpty => const EstadoVacio(
+      AsyncValue(:final value?) when value.isEmpty => const EstadoVacio(
         icono: LucideIcons.bookmark,
         titulo: 'No hay reservas anteriores',
       ),
-      AsyncData(:final value) => Column(
+      AsyncValue(:final value?) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 12),
           for (final item in value) TarjetaReservaCerrada(item: item),
         ],
       ),
-      AsyncError(:final error) => _Error(error: error),
+      AsyncError(:final error) => Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: ErrorConReintento(
+          titulo: 'No pudimos cargar el historial',
+          error: error,
+          onReintentar: () => ref.invalidate(reservasHistorialProvider),
+        ),
+      ),
       _ => const EsqueletoListaOperaciones(),
     };
   }
-}
-
-class _Error extends StatelessWidget {
-  const _Error({required this.error});
-
-  final Object error;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 12),
-    child: ShadAlert.destructive(
-      icon: const Icon(LucideIcons.circleAlert),
-      title: const Text('No pudimos cargar tus reservas'),
-      description: Text('$error'),
-    ),
-  );
 }

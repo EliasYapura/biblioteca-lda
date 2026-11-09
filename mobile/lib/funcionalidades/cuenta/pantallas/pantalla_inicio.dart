@@ -9,6 +9,7 @@ import '../../../core/reglas/reglas_biblioteca.dart';
 import '../../../core/router/rutas.dart';
 import '../../../core/tema/tema_app.dart';
 import '../../../core/tema/tema_estado.dart';
+import '../../../core/widgets/error_con_reintento.dart';
 import '../../../core/widgets/esqueletos.dart';
 import '../../../core/widgets/pagina.dart';
 import '../../../datos/modelos/prestamo.dart';
@@ -44,12 +45,13 @@ class PantallaInicio extends ConsumerWidget {
           onPressed: () => context.push(Rutas.carnet),
         ),
       ],
+      alRefrescar: ref.actualizarCuenta,
       child: switch (resumen) {
         AsyncData(:final value) => _Contenido(resumen: value),
-        AsyncError(:final error) => ShadAlert.destructive(
-          icon: const Icon(LucideIcons.circleAlert),
-          title: const Text('No pudimos cargar tu cuenta'),
-          description: Text('$error'),
+        AsyncError(:final error) => ErrorConReintento(
+          titulo: 'No pudimos cargar tu cuenta',
+          error: error,
+          onReintentar: ref.refrescarCuenta,
         ),
         _ => const EsqueletoPanel(),
       },

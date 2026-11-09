@@ -52,6 +52,52 @@ class SolicitudRenovacionTest extends TestCase
         $servicio->solicitar($prestamo);
     }
 
+    public function test_despues_de_un_rechazo_no_se_puede_volver_a_solicitar(): void
+    {
+        [, $prestamo] = $this->socioConPrestamo();
+        $servicio = app(SolicitudRenovacionService::class);
+        $operador = Usuario::factory()->operador()->create();
+
+        $servicio->rechazar($servicio->solicitar($prestamo), $operador->id_usuario, 'Otro socio espera el libro.');
+
+        try {
+            $servicio->solicitar($prestamo->fresh());
+            $this->fail('Se aceptó un segundo pedido después del rechazo.');
+        } catch (ReglaNegocioException $e) {
+            $this->assertStringContainsString('ya rechazó', $e->getMessage());
+        }
+
+        $this->assertSame(1, SolicitudRenovacion::where('id_prestamo', $prestamo->id_prestamo)->count());
+    }
+
+    public function test_el_rechazo_no_impide_renovar_desde_el_mostrador(): void
+    {
+        [, $prestamo] = $this->socioConPrestamo();
+        $servicio = app(SolicitudRenovacionService::class);
+        $operador = Usuario::factory()->operador()->create();
+        $servicio->rechazar($servicio->solicitar($prestamo), $operador->id_usuario, 'Otro socio espera el libro.');
+
+        $this->actingAs($operador)
+            ->post(route('prestamos.renovar', $prestamo))
+            ->assertSessionHasNoErrors();
+
+        $this->assertTrue($prestamo->fresh()->renovado);
+    }
+
+    public function test_el_portal_no_ofrece_pedir_de_nuevo_lo_rechazado(): void
+    {
+        [$usuarioSocio, $prestamo] = $this->socioConPrestamo();
+        $servicio = app(SolicitudRenovacionService::class);
+        $operador = Usuario::factory()->operador()->create();
+        $servicio->rechazar($servicio->solicitar($prestamo), $operador->id_usuario, 'Otro socio espera el libro.');
+
+        $this->actingAs($usuarioSocio)
+            ->get(route('portal.prestamos'))
+            ->assertOk()
+            ->assertSee('ya rechazó la renovación')
+            ->assertDontSee(route('portal.prestamos.renovacion.solicitar', $prestamo));
+    }
+
     public function test_no_se_puede_solicitar_un_prestamo_ya_renovado(): void
     {
         [, $prestamo] = $this->socioConPrestamo();
@@ -101,6 +147,22 @@ class SolicitudRenovacionTest extends TestCase
             SolicitudRenovacion::ESTADO_APROBADA,
             $solicitud->fresh()->estado,
         );
+    }
+
+    public function test_la_bandeja_muestra_el_resultado_una_sola_vez(): void
+    {
+        [, $prestamo] = $this->socioConPrestamo();
+        $solicitud = app(SolicitudRenovacionService::class)->solicitar($prestamo);
+
+        $pagina = $this->actingAs(Usuario::factory()->operador()->create())
+            ->followingRedirects()
+            ->post(route('solicitudes.aprobar', $solicitud))
+            ->assertOk()
+            ->getContent();
+
+        // El layout ya muestra el título y los mensajes; la vista no los repite.
+        $this->assertSame(1, substr_count($pagina, 'Renovación aprobada. El préstamo quedó renovado.'));
+        $this->assertSame(1, substr_count($pagina, '>Solicitudes de renovación</h1>'));
     }
 
     public function test_al_rechazar_no_se_renueva_y_queda_el_motivo(): void

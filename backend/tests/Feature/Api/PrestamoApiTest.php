@@ -210,6 +210,14 @@ class PrestamoApiTest extends TestCase
         $this->api()->getJson("/api/v1/prestamos/{$prestamo->id_prestamo}")
             ->assertJsonPath('data.solicitud_renovacion.estado', SolicitudRenovacion::ESTADO_RECHAZADA)
             ->assertJsonPath('data.solicitud_renovacion.motivo_resolucion', 'Hay otro socio esperando este libro.');
+
+        // Se pide una sola vez: después del rechazo, la API no acepta otro pedido.
+        $this->solicitar($prestamo)
+            ->assertStatus(409)
+            ->assertJsonPath('codigo', 'regla_negocio')
+            ->assertJsonPath('motivos.0', fn (string $motivo) => str_contains($motivo, 'ya rechazó'));
+
+        $this->assertDatabaseCount('solicitudes_renovacion', 1);
     }
 
     public function test_lista_solo_sus_solicitudes(): void

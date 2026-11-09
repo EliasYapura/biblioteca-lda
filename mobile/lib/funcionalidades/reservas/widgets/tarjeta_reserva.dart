@@ -5,6 +5,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import '../../../core/formato/fechas.dart';
 import '../../../core/tema/tema_app.dart';
 import '../../../core/widgets/dialogo.dart';
+import '../../../core/widgets/error_con_reintento.dart';
 import '../../../datos/modelos/reserva.dart';
 import '../../../datos/proveedores.dart';
 import '../../../datos/repositorios/excepciones.dart';
@@ -90,12 +91,19 @@ class _TarjetaReservaState extends ConsumerState<TarjetaReserva> {
           description: Text('El ejemplar quedó disponible nuevamente.'),
         ),
       );
-    } on ReglaNegocioExcepcion catch (e) {
+    } catch (e) {
       if (!mounted) return;
+
+      // Si el servidor la rechazó, la reserva cambió desde que se cargó la lista —por
+      // ejemplo, ya se retiró en el mostrador—, y se vuelve a consultar.
+      if (e is ReglaNegocioExcepcion || e is NoEncontradoExcepcion) {
+        ref.refrescarCuenta();
+      }
+
       ShadToaster.of(context).show(
         ShadToast.destructive(
-          title: const Text('No se pudo cancelar'),
-          description: Text(e.mensaje),
+          title: Text(tituloDeError(e, 'No se pudo cancelar')),
+          description: Text(mensajeDeError(e)),
         ),
       );
     } finally {

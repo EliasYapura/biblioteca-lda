@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../core/reglas/reglas_biblioteca.dart';
+import '../../../core/widgets/error_con_reintento.dart';
 import '../../../core/widgets/esqueletos.dart';
 import '../../../core/widgets/pagina.dart';
 import '../../acceso/estado/sesion_estado.dart';
+import '../../cuenta/estado/panel_estado.dart';
 import '../estado/prestamos_estado.dart';
 import '../widgets/tarjeta_prestamo.dart';
 
@@ -24,6 +26,7 @@ class _PantallaPrestamosState extends ConsumerState<PantallaPrestamos> {
   Widget build(BuildContext context) {
     return Pagina(
       titulo: 'Mis préstamos',
+      alRefrescar: ref.actualizarCuenta,
       subtitulo: 'Hasta ${ReglasBiblioteca.maximoPrestamosActivos} '
           'libros a la vez, por 7 días hábiles',
       child: ShadTabs<String>(
@@ -55,12 +58,12 @@ class _Activos extends ConsumerWidget {
     final socio = ref.watch(sesionProvider)?.socio;
 
     return switch (activos) {
-      AsyncData(:final value) when value.isEmpty => const EstadoVacio(
+      AsyncValue(:final value?) when value.isEmpty => const EstadoVacio(
         icono: LucideIcons.bookOpen,
         titulo: 'No tenés libros prestados',
         detalle: 'Cuando retires un libro de la biblioteca, lo vas a ver acá.',
       ),
-      AsyncData(:final value) => Column(
+      AsyncValue(:final value?) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 12),
@@ -79,7 +82,14 @@ class _Activos extends ConsumerWidget {
             ),
         ],
       ),
-      AsyncError(:final error) => _Error(error: error),
+      AsyncError(:final error) => Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: ErrorConReintento(
+          titulo: 'No pudimos cargar tus préstamos',
+          error: error,
+          onReintentar: () => ref.invalidate(prestamosActivosProvider),
+        ),
+      ),
       _ => const EsqueletoListaOperaciones(),
     };
   }
@@ -93,35 +103,26 @@ class _Historial extends ConsumerWidget {
     final historial = ref.watch(prestamosHistorialProvider);
 
     return switch (historial) {
-      AsyncData(:final value) when value.isEmpty => const EstadoVacio(
+      AsyncValue(:final value?) when value.isEmpty => const EstadoVacio(
         icono: LucideIcons.book,
         titulo: 'Todavía no devolviste ningún libro',
       ),
-      AsyncData(:final value) => Column(
+      AsyncValue(:final value?) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 12),
           for (final item in value) TarjetaPrestamoDevuelto(item: item),
         ],
       ),
-      AsyncError(:final error) => _Error(error: error),
+      AsyncError(:final error) => Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: ErrorConReintento(
+          titulo: 'No pudimos cargar el historial',
+          error: error,
+          onReintentar: () => ref.invalidate(prestamosHistorialProvider),
+        ),
+      ),
       _ => const EsqueletoListaOperaciones(),
     };
   }
-}
-
-class _Error extends StatelessWidget {
-  const _Error({required this.error});
-
-  final Object error;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 12),
-    child: ShadAlert.destructive(
-      icon: const Icon(LucideIcons.circleAlert),
-      title: const Text('No pudimos cargar tus préstamos'),
-      description: Text('$error'),
-    ),
-  );
 }

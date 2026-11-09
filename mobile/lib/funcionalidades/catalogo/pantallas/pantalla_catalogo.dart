@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../core/router/rutas.dart';
+import '../../../core/widgets/error_con_reintento.dart';
 import '../../../core/widgets/esqueletos.dart';
 import '../../../core/widgets/pagina.dart';
 import '../../../datos/modelos/libro.dart';
@@ -93,6 +94,8 @@ class _PantallaCatalogoState extends ConsumerState<PantallaCatalogo> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (!haySesion && ref.watch(sesionSinVerificarProvider))
+              const _SesionSinVerificar(),
             ShadInput(
               controller: _controlador,
               placeholder: const Text('Buscar en el catálogo'),
@@ -131,7 +134,7 @@ class _PantallaCatalogoState extends ConsumerState<PantallaCatalogo> {
                 estado: value,
                 filtros: filtros,
               ),
-              AsyncError(:final error) => _ErrorConReintento(
+              AsyncError(:final error) => ErrorConReintento(
                 titulo: 'No pudimos cargar el catálogo',
                 error: error,
                 onReintentar: () => ref.invalidate(catalogoProvider),
@@ -216,6 +219,75 @@ class _Resultados extends ConsumerWidget {
 /// Final de la lista: la carga de la página siguiente, su error o el aviso de que no
 /// hay más. El botón existe además de la carga automática al desplazarse, para quien
 /// navega con lector de pantalla o cuando la primera página no llena la pantalla.
+/// La aplicación abrió sin conexión con una sesión guardada: no se pudo verificar, así
+/// que se muestra el catálogo como a un visitante, pero se ofrece recuperarla sin
+/// volver a escribir la contraseña.
+class _SesionSinVerificar extends ConsumerStatefulWidget {
+  const _SesionSinVerificar();
+
+  @override
+  ConsumerState<_SesionSinVerificar> createState() =>
+      _SesionSinVerificarState();
+}
+
+class _SesionSinVerificarState extends ConsumerState<_SesionSinVerificar> {
+  bool _recuperando = false;
+
+  Future<void> _recuperar() async {
+    setState(() => _recuperando = true);
+
+    try {
+      final recuperada = await ref
+          .read(sesionProvider.notifier)
+          .reintentarRestaurar();
+
+      // Recuperada, la guarda de rutas ya muestra la navegación completa y este aviso
+      // desaparece. Si ya no valía, el ingreso explica que venció.
+      if (!recuperada && mounted) context.go(Rutas.ingreso);
+    } catch (e) {
+      if (!mounted) return;
+      ShadToaster.of(context).show(
+        ShadToast.destructive(
+          title: Text(tituloDeError(e, 'No pudimos recuperar tu sesión')),
+          description: Text(mensajeDeError(e)),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _recuperando = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: ShadAlert(
+      icon: const Icon(LucideIcons.cloudOff),
+      title: const Text('Tu sesión sigue guardada'),
+      description: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'No pudimos verificarla porque no había conexión. Cuando vuelva, '
+            'recuperala sin ingresar de nuevo.',
+          ),
+          const SizedBox(height: 8),
+          ShadButton.outline(
+            size: ShadButtonSize.sm,
+            onPressed: _recuperando ? null : _recuperar,
+            leading: _recuperando
+                ? const SizedBox.square(
+                    dimension: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(LucideIcons.refreshCw, size: 15),
+            child: const Text('Recuperar sesión'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class _PieDeLista extends ConsumerWidget {
   const _PieDeLista({required this.estado});
 
@@ -236,7 +308,7 @@ class _PieDeLista extends ConsumerWidget {
     if (estado.errorAlCargarMas case final error?) {
       return Padding(
         padding: const EdgeInsets.only(top: 8),
-        child: _ErrorConReintento(
+        child: ErrorConReintento(
           titulo: 'No pudimos cargar más libros',
           error: error,
           onReintentar: notificador.cargarMas,
@@ -266,42 +338,6 @@ class _PieDeLista extends ConsumerWidget {
     }
 
     return const SizedBox.shrink();
-  }
-}
-
-/// Error con la acción de volver a intentar. La falta de conexión se distingue del
-/// resto porque es lo único que el usuario puede resolver por su cuenta.
-class _ErrorConReintento extends StatelessWidget {
-  const _ErrorConReintento({
-    required this.titulo,
-    required this.error,
-    required this.onReintentar,
-  });
-
-  final String titulo;
-  final Object error;
-  final VoidCallback onReintentar;
-
-  @override
-  Widget build(BuildContext context) {
-    final sinConexion = error is SinConexionExcepcion;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ShadAlert.destructive(
-          icon: Icon(sinConexion ? LucideIcons.wifiOff : LucideIcons.circleAlert),
-          title: Text(sinConexion ? 'Sin conexión' : titulo),
-          description: Text(mensajeDeError(error)),
-        ),
-        const SizedBox(height: 10),
-        ShadButton.outline(
-          leading: const Icon(LucideIcons.refreshCw, size: 15),
-          onPressed: onReintentar,
-          child: const Text('Reintentar'),
-        ),
-      ],
-    );
   }
 }
 
