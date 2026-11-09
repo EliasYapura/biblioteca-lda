@@ -1,3 +1,5 @@
+import 'json.dart';
+
 /// Estado de una solicitud de renovación. Espejo del enum
 /// `solicitudes_renovacion.estado` del backend.
 enum EstadoSolicitud {
@@ -29,6 +31,18 @@ class SolicitudRenovacion {
     this.fechaResolucion,
     this.motivoResolucion,
   });
+
+  /// Desde `SolicitudRenovacionResource` del backend.
+  factory SolicitudRenovacion.desdeJson(Map<String, dynamic> json) =>
+      SolicitudRenovacion(
+        idSolicitud: json['id_solicitud'] as int,
+        idPrestamo: json['id_prestamo'] as int,
+        idSocio: json['id_socio'] as int,
+        fechaSolicitud: fechaDesdeJson(json['fecha_solicitud']) ?? DateTime(1970),
+        estado: EstadoSolicitud.desde(json['estado'] as String),
+        fechaResolucion: fechaDesdeJson(json['fecha_resolucion']),
+        motivoResolucion: json['motivo_resolucion'] as String?,
+      );
 
   final int idSolicitud;
   final int idPrestamo;

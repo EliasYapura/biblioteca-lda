@@ -1,5 +1,6 @@
 import '../../core/reglas/dias_habiles.dart';
 import 'ejemplar.dart';
+import 'json.dart';
 import 'libro.dart';
 import 'solicitud_renovacion.dart';
 
@@ -47,6 +48,21 @@ class Prestamo {
     this.renovado = false,
     this.idReserva,
   });
+
+  /// Desde `PrestamoResource` del backend.
+  factory Prestamo.desdeJson(Map<String, dynamic> json) => Prestamo(
+    idPrestamo: json['id_prestamo'] as int,
+    idSocio: json['id_socio'] as int,
+    idEjemplar: json['id_ejemplar'] as int,
+    tipo: TipoPrestamo.desde(json['tipo'] as String),
+    fechaRetiro: fechaDesdeJson(json['fecha_retiro']) ?? DateTime(1970),
+    fechaVencimiento: fechaDesdeJson(json['fecha_vencimiento']) ?? DateTime(1970),
+    estado: EstadoPrestamo.desde(json['estado'] as String),
+    fechaDevolucion: fechaDesdeJson(json['fecha_devolucion']),
+    observacionDevolucion: json['observacion_devolucion'] as String?,
+    renovado: json['renovado'] as bool? ?? false,
+    idReserva: json['id_reserva'] as int?,
+  );
 
   final int idPrestamo;
   final int idSocio;
@@ -102,6 +118,18 @@ class PrestamoDetallado {
     required this.libro,
     this.solicitud,
   });
+
+  /// Desde `PrestamoResource`, que trae el libro, el ejemplar y la última solicitud.
+  factory PrestamoDetallado.desdeJson(Map<String, dynamic> json) =>
+      PrestamoDetallado(
+        prestamo: Prestamo.desdeJson(json),
+        ejemplar: Ejemplar.desdeJson(json['ejemplar'] as Map<String, dynamic>),
+        libro: Libro.desdeJson(json['libro'] as Map<String, dynamic>),
+        solicitud: switch (json['solicitud_renovacion']) {
+          final Map<String, dynamic> solicitud => SolicitudRenovacion.desdeJson(solicitud),
+          _ => null,
+        },
+      );
 
   final Prestamo prestamo;
   final Ejemplar ejemplar;

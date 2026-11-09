@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'api/almacen_credenciales.dart';
 import 'api/catalogo_repositorio_api.dart';
 import 'api/cliente_api.dart';
+import 'api/prestamo_repositorio_api.dart';
 import 'api/sesion_repositorio_api.dart';
 import 'local/base_local.dart';
 import 'local/catalogo_repositorio_local.dart';
@@ -22,8 +23,29 @@ import 'repositorios/sesion_repositorio.dart';
 /// Punto único de inyección de la capa de datos.
 ///
 /// Las pantallas y el estado dependen de las **interfaces** de repositorio. Acá, y sólo
-/// acá, se decide qué implementación se usa: la local (`local/`) o la que consume la API
-/// del backend (`api/`). Cambiar de una a otra no modifica ninguna pantalla.
+/// acá, se decide qué implementación se usa: la que consume la API del backend (`api/`)
+/// o la local sobre datos ficticios (`local/`). Cambiar de una a otra no modifica
+/// ninguna pantalla.
+///
+/// Todas las implementaciones salen de la misma fuente: mezclarlas haría que un libro
+/// del servidor se reservara con un ejemplar de los datos locales.
+
+/// De dónde salen los datos.
+enum FuenteDatos {
+  /// El backend Laravel, por la API. Es la fuente de la aplicación.
+  api,
+
+  /// Datos ficticios en el dispositivo. La usan las pruebas automatizadas y sirve
+  /// para mostrar la aplicación sin un servidor a mano:
+  /// `--dart-define=FUENTE_DATOS=local`.
+  local;
+
+  static FuenteDatos get delEntorno =>
+      const String.fromEnvironment('FUENTE_DATOS') == 'local' ? local : api;
+}
+
+/// Fuente de datos de esta ejecución. Las pruebas la sobrescriben.
+final fuenteDatosProvider = Provider<FuenteDatos>((ref) => FuenteDatos.delEntorno);
 
 /// Lo provee `main()` después de inicializar [SharedPreferences].
 final preferenciasProvider = Provider<SharedPreferences>(
@@ -33,34 +55,64 @@ final preferenciasProvider = Provider<SharedPreferences>(
   ),
 );
 
-/// Base de datos ficticia en memoria. Única por ejecución de la aplicación.
-final baseLocalProvider = Provider<BaseLocal>(
-  (ref) => BaseLocal.sembrada(),
-);
+// ====================================
+// REPOSITORIOS
+// ====================================
 
 final sesionRepositorioProvider = Provider<SesionRepositorio>(
-  (ref) => SesionRepositorioLocal(
-    ref.watch(baseLocalProvider),
-    ref.watch(preferenciasProvider),
-  ),
+  (ref) => switch (ref.watch(fuenteDatosProvider)) {
+    FuenteDatos.api => SesionRepositorioApi(
+      ref.watch(clienteApiProvider),
+      ref.watch(almacenCredencialesProvider),
+    ),
+    FuenteDatos.local => SesionRepositorioLocal(
+      ref.watch(baseLocalProvider),
+      ref.watch(preferenciasProvider),
+    ),
+  },
 );
 
 final catalogoRepositorioProvider = Provider<CatalogoRepositorio>(
-  (ref) => CatalogoRepositorioLocal(ref.watch(baseLocalProvider)),
+  (ref) => switch (ref.watch(fuenteDatosProvider)) {
+    FuenteDatos.api => CatalogoRepositorioApi(ref.watch(clienteApiProvider)),
+    FuenteDatos.local => CatalogoRepositorioLocal(ref.watch(baseLocalProvider)),
+  },
 );
 
 /// Circulación de los libros: sólo para socios autenticados.
 final circulacionRepositorioProvider = Provider<CirculacionRepositorio>(
-  (ref) => CirculacionRepositorioLocal(ref.watch(baseLocalProvider)),
+  (ref) => switch (ref.watch(fuenteDatosProvider)) {
+    FuenteDatos.api => CirculacionRepositorioApi(ref.watch(clienteApiProvider)),
+    FuenteDatos.local => CirculacionRepositorioLocal(ref.watch(baseLocalProvider)),
+  },
 );
 
-/// Cliente de la API del backend (`--dart-define=API_URL=...`).
-///
-/// Las implementaciones de la API ([SesionRepositorioApi], [CatalogoRepositorioApi],
-/// [CirculacionRepositorioApi]) ya existen y están probadas, pero todavía no se
-/// inyectan arriba. Se cambian todas juntas cuando la sesión, los préstamos y las
-/// reservas también hablen con la API: mezclar fuentes haría que un libro del servidor
-/// se reservara con un ejemplar de los datos locales.
+final prestamoRepositorioProvider = Provider<PrestamoRepositorio>(
+  (ref) => switch (ref.watch(fuenteDatosProvider)) {
+    FuenteDatos.api => PrestamoRepositorioApi(ref.watch(clienteApiProvider)),
+    FuenteDatos.local => PrestamoRepositorioLocal(
+      ref.watch(baseLocalProvider),
+      ref.watch(sesionRepositorioProvider),
+    ),
+  },
+);
+
+final reservaRepositorioProvider = Provider<ReservaRepositorio>(
+  (ref) => switch (ref.watch(fuenteDatosProvider)) {
+    FuenteDatos.api => ReservaRepositorioApi(ref.watch(clienteApiProvider)),
+    FuenteDatos.local => ReservaRepositorioLocal(
+      ref.watch(baseLocalProvider),
+      ref.watch(sesionRepositorioProvider),
+    ),
+  },
+);
+
+// ====================================
+// API
+// ====================================
+
+/// Cliente de la API del backend (`--dart-define=API_URL=...`). Uno solo para toda la
+/// aplicación: sin sesión no manda token, y los endpoints públicos responden igual.
 final clienteApiProvider = Provider<ClienteApi>((ref) {
   final almacen = ref.watch(almacenCredencialesProvider);
   final cliente = ClienteApi(
@@ -93,20 +145,6 @@ final almacenCredencialesProvider = Provider<AlmacenCredenciales>(
   (ref) => AlmacenCredencialesSeguro(),
 );
 
-final prestamoRepositorioProvider = Provider<PrestamoRepositorio>(
-  (ref) => PrestamoRepositorioLocal(
-    ref.watch(baseLocalProvider),
-    ref.watch(sesionRepositorioProvider),
-  ),
-);
-
-final reservaRepositorioProvider = Provider<ReservaRepositorio>(
-  (ref) => ReservaRepositorioLocal(
-    ref.watch(baseLocalProvider),
-    ref.watch(sesionRepositorioProvider),
-  ),
-);
-
 /// Avisos de sesión vencida, sin datos: sólo importa que ocurrió.
 class VencimientosDeSesion {
   // Sincrónico, para que la sesión se descarte antes de que la pantalla que hizo el
@@ -119,3 +157,12 @@ class VencimientosDeSesion {
 
   void cerrar() => _avisos.close();
 }
+
+// ====================================
+// DATOS LOCALES
+// ====================================
+
+/// Base de datos ficticia en memoria. Única por ejecución de la aplicación.
+final baseLocalProvider = Provider<BaseLocal>(
+  (ref) => BaseLocal.sembrada(),
+);

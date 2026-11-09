@@ -123,8 +123,9 @@ void main() {
       expect(libro.disponible, isTrue);
       expect(libro.portadaUrl, endsWith('portada?v=ab12cd34'));
       expect(libro.descripcion, isNull, reason: 'El listado sólo trae la descripción breve.');
-      // 10:30 en Argentina (UTC-3) es 13:30 UTC, sin importar la zona del dispositivo.
-      expect(libro.fechaAlta.toUtc(), DateTime.utc(2026, 11, 1, 13, 30));
+      // La hora de la biblioteca tal como la manda el servidor, sin importar en qué
+      // zona esté configurado el teléfono.
+      expect(libro.fechaAlta, DateTime(2026, 11, 1, 10, 30));
     });
 
     test('el detalle trae la descripción completa', () async {
@@ -203,7 +204,8 @@ void main() {
       final circulacion = await repo.deLibro(3);
 
       expect(circulacion.hayDisponibles, isFalse);
-      expect(circulacion.proximaDevolucion!.toUtc(), DateTime.utc(2026, 11, 17, 21));
+      // Vence a las 18:00 de la biblioteca, no a las 21:00 de un teléfono en UTC.
+      expect(circulacion.proximaDevolucion, DateTime(2026, 11, 17, 18));
     });
 
     test('consulta una página entera en un solo pedido', () async {

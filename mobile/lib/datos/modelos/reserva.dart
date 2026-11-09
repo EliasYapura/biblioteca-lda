@@ -1,4 +1,5 @@
 import 'ejemplar.dart';
+import 'json.dart';
 import 'libro.dart';
 
 /// Estado de una reserva. Espejo del enum `reservas.estado` del backend.
@@ -35,6 +36,20 @@ class Reserva {
     this.fechaCancelacion,
     this.motivoCancelacion,
   });
+
+  /// Desde `ReservaResource` del backend. Las fechas de inicio y fin llegan sin hora.
+  factory Reserva.desdeJson(Map<String, dynamic> json) => Reserva(
+    idReserva: json['id_reserva'] as int,
+    idSocio: json['id_socio'] as int,
+    idEjemplar: json['id_ejemplar'] as int,
+    fechaInicio: fechaDesdeJson(json['fecha_inicio']) ?? DateTime(1970),
+    fechaFin: fechaDesdeJson(json['fecha_fin']) ?? DateTime(1970),
+    estado: EstadoReserva.desde(json['estado'] as String),
+    fechaCreacion: fechaDesdeJson(json['fecha_creacion']) ?? DateTime(1970),
+    fechaRetiro: fechaDesdeJson(json['fecha_retiro']),
+    fechaCancelacion: fechaDesdeJson(json['fecha_cancelacion']),
+    motivoCancelacion: json['motivo_cancelacion'] as String?,
+  );
 
   final int idReserva;
   final int idSocio;
@@ -91,6 +106,12 @@ class ReservaDetallada {
     required this.ejemplar,
     required this.libro,
   });
+
+  factory ReservaDetallada.desdeJson(Map<String, dynamic> json) => ReservaDetallada(
+    reserva: Reserva.desdeJson(json),
+    ejemplar: Ejemplar.desdeJson(json['ejemplar'] as Map<String, dynamic>),
+    libro: Libro.desdeJson(json['libro'] as Map<String, dynamic>),
+  );
 
   final Reserva reserva;
   final Ejemplar ejemplar;

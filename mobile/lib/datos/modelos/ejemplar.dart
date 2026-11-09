@@ -27,6 +27,14 @@ class Ejemplar {
     this.activo = true,
   });
 
+  /// Desde `EjemplarResumenResource` del backend.
+  factory Ejemplar.desdeJson(Map<String, dynamic> json) => Ejemplar(
+    idEjemplar: json['id_ejemplar'] as int,
+    idLibro: json['id_libro'] as int,
+    codigoEjemplar: json['codigo_ejemplar'] as String,
+    estado: EstadoEjemplar.desde(json['estado'] as String),
+  );
+
   final int idEjemplar;
   final int idLibro;
   final String codigoEjemplar;

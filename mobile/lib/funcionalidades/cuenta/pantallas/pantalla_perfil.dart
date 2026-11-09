@@ -13,6 +13,7 @@ import '../../../core/reglas/reglas_biblioteca.dart';
 import '../../../core/widgets/pagina.dart';
 import '../../../datos/modelos/socio.dart';
 import '../../acceso/estado/sesion_estado.dart';
+import '../../prestamos/estado/prestamos_estado.dart';
 
 /// Perfil del socio y estado de su sanción (RF-17).
 class PantallaPerfil extends ConsumerWidget {
@@ -180,23 +181,32 @@ class PantallaPerfil extends ConsumerWidget {
   };
 }
 
-/// Estado de la cuenta: sin sanciones, sancionada o suspendida.
+/// Estado de la cuenta: suspendida, sancionada, con préstamos vencidos o al día.
 ///
 /// Las sanciones se acumulan y al llegar al tope la cuenta queda suspendida por un
 /// plazo que define la biblioteca. Mientras dura, el socio puede entrar y consultar
 /// —tiene libros que devolver— pero no puede pedir, reservar ni renovar.
-class _EstadoDeLaCuenta extends StatelessWidget {
+///
+/// Un préstamo vencido también impide operar, aunque la sanción recién se aplique al
+/// devolverlo: "sin sanciones" no alcanza para decir que puede pedir libros.
+class _EstadoDeLaCuenta extends ConsumerWidget {
   const _EstadoDeLaCuenta({required this.socio});
 
   final Socio socio;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final tema = ShadTheme.of(context);
     final colores = ColoresEstado.de(context);
 
     final suspendido = socio.suspensionVigente();
     final sanciones = socio.sancionesVigentes();
+    final vencidos = (ref.watch(prestamosActivosProvider).value ?? const [])
+        .where((p) => p.prestamo.estaVencido())
+        .length;
+    final avisoVencidos = vencidos == 0
+        ? ''
+        : ' Además, tenés ${_prestamosVencidos(vencidos)} sin devolver.';
 
     final (color, icono, titulo, detalle) = switch (socio) {
       _ when suspendido => (
@@ -215,7 +225,15 @@ class _EstadoDeLaCuenta extends StatelessWidget {
             'sanciones',
         'No podés pedir ni reservar libros. Al llegar a '
             '${ReglasBiblioteca.sancionesParaSuspender} la cuenta queda '
-            'suspendida por un tiempo.',
+            'suspendida por un tiempo.$avisoVencidos',
+      ),
+      _ when vencidos > 0 => (
+        colores.problema,
+        LucideIcons.clock,
+        'Tenés ${_prestamosVencidos(vencidos)}',
+        'Hasta devolver${vencidos == 1 ? 'lo' : 'los'} no podés pedir, reservar ni '
+            'renovar. Ya ${vencidos == 1 ? 'está' : 'están'} fuera de término: al '
+            'devolver${vencidos == 1 ? 'lo' : 'los'} se registra una sanción.',
       ),
       _ => (
         colores.correcto,
@@ -261,6 +279,10 @@ class _EstadoDeLaCuenta extends StatelessWidget {
       ),
     );
   }
+
+  static String _prestamosVencidos(int cantidad) => cantidad == 1
+      ? '1 préstamo vencido'
+      : '$cantidad préstamos vencidos';
 }
 
 /// Las sanciones acumuladas, de un vistazo.

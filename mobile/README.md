@@ -22,21 +22,42 @@ flutter pub get
 
 ## Ejecución
 
-La aplicación necesita que se le indique la clave de las cuentas de demostración. **No hay
-ninguna contraseña guardada en el repositorio**: se pasa al ejecutar.
+La aplicación usa la API del backend Laravel. Primero hay que levantar el servidor, que tiene
+que escuchar en todas las interfaces para que lo alcance el emulador:
 
 ```bash
-flutter run --dart-define=CLAVE_DEMO=laClaveQueElijas
+cd backend
+php artisan serve --host=0.0.0.0 --port=8000
 ```
 
-Si se omite `CLAVE_DEMO`, la aplicación arranca igual y la pantalla de ingreso avisa que
-falta definirla. En ese caso todavía se puede usar el registro (RF-01), porque las cuentas
-creadas durante la ejecución guardan su clave en memoria.
+Y después la aplicación:
 
-### Cuentas de los datos de demostración
+```bash
+cd mobile
+flutter run
+```
 
-Los datos son ficticios (ver `lib/datos/local/base_local.dart`). Las fechas se calculan a
-partir del día en que se ejecuta, para que el escenario siempre tenga sentido.
+Las cuentas son las del seeder del backend (`php artisan migrate --seed`): `valeria.acosta`,
+`ramiro.dominguez` y `lorena.ibanez` (esta última sancionada), con la contraseña de
+`SEED_DEMO_PASSWORD`. Para probar el registro hace falta un socio sin cuenta, que se da de
+alta desde el sistema web. Con `admin` u `operador` la aplicación rechaza el ingreso y explica
+que es para socios.
+
+### Sin servidor: datos de demostración
+
+Para mostrar la aplicación sin el backend, se puede usar la fuente de datos local, con
+datos ficticios en el teléfono:
+
+```bash
+flutter run --dart-define=FUENTE_DATOS=local --dart-define=CLAVE_DEMO=laClaveQueElijas
+```
+
+**No hay ninguna contraseña guardada en el repositorio**: la de las cuentas locales se pasa en
+`CLAVE_DEMO`. Si se omite, la pantalla de ingreso avisa que falta definirla. Igual se puede usar
+el registro, porque las cuentas creadas durante la ejecución guardan su clave en memoria.
+
+Los datos locales están en `lib/datos/local/base_local.dart`. Las fechas se calculan a partir
+del día en que se ejecuta, para que el escenario siempre tenga sentido.
 
 | Socio | DNI | Cuenta | Para demostrar |
 |---|---|---|---|
@@ -46,15 +67,13 @@ partir del día en que se ejecuta, para que el escenario siempre tenga sentido.
 | Luna, Diego Alberto | 38555444 | `dluna` | Cuenta suspendida por acumular 3 sanciones: entra y consulta, pero no puede operar, y ve hasta cuándo |
 | — | — | `admin` | Que la aplicación es sólo para socios: con la clave correcta, el personal igual queda afuera y se le explica por qué |
 
-Todas usan la clave que se pasa en `CLAVE_DEMO`.
-
 ## Pruebas
 
 ```bash
 flutter test
 ```
 
-Son 187 pruebas, repartidas en once archivos:
+Son 209 pruebas, repartidas en quince archivos:
 
 | Archivo | Qué cubre |
 |---|---|
@@ -67,12 +86,29 @@ Son 187 pruebas, repartidas en once archivos:
 | `test/flujo_socio_test.dart` | El recorrido completo por las pantallas, desde el registro hasta la reserva |
 | `test/arranque_app_test.dart` | El arranque como visitante: catálogo público, detalle sin circulación y paso al ingreso |
 | `test/catalogo_estado_test.dart` | El paginado: carga por tramos, reinicio al cambiar filtros u orden y páginas tardías descartadas |
+| `test/json_test.dart` | Las fechas de la API en hora de la biblioteca, sin importar la zona del teléfono |
 | `test/cliente_api_test.dart` | El cliente HTTP: encabezados, token y cada error del contrato de la API, incluida la falta de conexión |
 | `test/catalogo_api_test.dart` | Los repositorios del catálogo y la circulación sobre la API, contra respuestas con la forma del backend |
 | `test/sesion_api_test.dart` | La sesión sobre la API: token guardado, restaurado y revocado, registro con DNI y correo, y la sesión vencida que se cierra sola con un aviso |
+| `test/prestamo_api_test.dart` | Los repositorios de préstamos, solicitudes y reservas sobre la API: parámetros, fechas y errores |
+| `test/flujo_api_test.dart` | La aplicación completa en modo API contra un servidor simulado: visitante, ingreso, reserva, renovación, sesión revocada y falta de conexión |
 
-Las pruebas no dependen de `CLAVE_DEMO` ni de un dispositivo: crean su propia cuenta con el
-registro e inyectan la clave y un servicio de avisos inerte.
+Las pruebas no dependen de un servidor ni de un dispositivo. Las de pantallas usan los datos
+locales o un servidor simulado (`test/apoyo/servidor_simulado.dart`) que responde con la
+forma del backend, e inyectan un almacén en memoria y un servicio de avisos inerte.
+
+### Contra el backend real
+
+`test_integracion/api_real_test.dart` corre los repositorios de la aplicación, sin dobles,
+contra el servidor Laravel con los datos de demostración: catálogo, ingreso, circulación,
+reserva, cancelación, cierre de sesión y token revocado. No es parte de `flutter test`
+porque necesita el servidor levantado:
+
+```bash
+API_REAL_URL=http://127.0.0.1:8000/api/v1 API_REAL_CLAVE=<SEED_DEMO_PASSWORD> \n  flutter test test_integracion/api_real_test.dart
+```
+
+Sin esas variables, sus pruebas se saltean.
 
 ## Recursos generados
 
@@ -90,7 +126,7 @@ Sólo hay que volver a correrlos si se cambian esas imágenes.
 ## Compilar
 
 ```bash
-flutter build apk --debug --dart-define=CLAVE_DEMO=laClaveQueElijas
+flutter build apk --debug --dart-define=API_URL=http://10.0.2.2:8000/api/v1
 ```
 
 ## Estructura
@@ -108,7 +144,7 @@ lib/
 │   ├── modelos/              Modelos espejo del esquema del backend
 │   ├── repositorios/         Interfaces: el contrato que cumplen las dos implementaciones
 │   ├── api/                  Implementación sobre la API del backend (cliente HTTP y repositorios)
-│   ├── local/                Implementación sobre datos ficticios, para las pruebas
+│   ├── local/                Implementación sobre datos ficticios: pruebas y demostración sin servidor
 │   └── proveedores.dart      Punto único de inyección de la capa de datos
 └── funcionalidades/
     ├── acceso/               Registro e ingreso
@@ -129,12 +165,10 @@ El catálogo se separa en dos contratos, igual que la API: `CatalogoRepositorio`
 y `CirculacionRepositorio` (qué ejemplares hay y cuándo vuelve el próximo) es sólo para
 socios autenticados.
 
-**Estado de la integración.** Las implementaciones del catálogo y de la circulación sobre la
-API ya están hechas y probadas, pero `proveedores.dart` todavía inyecta las locales. Todas se
-cambian juntas cuando también la sesión, los préstamos y las reservas hablen con la API: si se
-mezclaran las fuentes, un libro del servidor se reservaría con un ejemplar de los datos
-locales. Las implementaciones locales se conservan después para las pruebas, que no
-dependen de un servidor.
+**Fuente de datos.** Todos los repositorios salen de la misma fuente, que se elige en
+`fuenteDatosProvider`: la API, por defecto, o los datos locales con
+`--dart-define=FUENTE_DATOS=local`. Nunca se mezclan: un libro del servidor se reservaría con
+un ejemplar de los datos locales.
 
 ### La sesión
 

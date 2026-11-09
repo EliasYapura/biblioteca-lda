@@ -34,6 +34,8 @@ void main() {
     final contenedor = ProviderContainer(
       overrides: [
         preferenciasProvider.overrideWithValue(preferencias),
+        // Los préstamos salen de los datos ficticios, no del servidor.
+        fuenteDatosProvider.overrideWithValue(FuenteDatos.local),
         baseLocalProvider.overrideWithValue(base),
         // Se inyecta la clave para poder entrar con las cuentas sembradas.
         sesionRepositorioProvider.overrideWith(

@@ -41,6 +41,8 @@ void main() {
       ProviderScope(
         overrides: [
           preferenciasProvider.overrideWithValue(preferencias),
+          // Sin servidor: el recorrido usa los datos ficticios.
+          fuenteDatosProvider.overrideWithValue(FuenteDatos.local),
           // Las notificaciones del sistema no existen en el entorno de pruebas.
           servicioAvisosProvider.overrideWithValue(ServicioAvisosNulo()),
           if (avisoDeSesion != null)

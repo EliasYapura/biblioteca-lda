@@ -171,7 +171,15 @@ class _TarjetaPrestamoState extends ConsumerState<TarjetaPrestamo> {
                         width: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Solicitar renovación'),
+                    // Flexible: con la letra del sistema agrandada, el texto se
+                    // recorta en lugar de desbordar el botón.
+                    : const Flexible(
+                        child: Text(
+                          'Solicitar renovación',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
               )
             else
               Row(

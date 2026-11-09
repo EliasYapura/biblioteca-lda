@@ -61,7 +61,7 @@ void main() {
 
       expect(sesion.socio.sancionado, isTrue);
       expect(sesion.socio.sancionesAcumuladas, 3);
-      expect(sesion.socio.suspendidoHasta!.toUtc(), DateTime.utc(2026, 12, 1, 13));
+      expect(sesion.socio.suspendidoHasta, DateTime(2026, 12, 1, 10));
     });
 
     test('con credenciales inválidas no guarda nada', () async {
