@@ -113,8 +113,10 @@ Los tests usan SQLite en memoria (ver `phpunit.xml`), no tocan la base MySQL. Cu
 - Solicitudes de renovación: pedir no renueva, sólo la aprobación renueva, el rechazo exige motivo y
   un socio no puede pedir sobre el préstamo de otro.
 - API (`tests/Feature/Api`): ingreso con token, vencimiento y revocación, rechazo del personal,
-  registro con DNI y correo sin revelar qué DNI son socios, límites de intentos y formato
-  uniforme de errores sin detalles internos.
+  registro con DNI y correo sin revelar qué DNI son socios, límites de intentos, formato
+  uniforme de errores sin detalles internos, catálogo público sin información de circulación,
+  y préstamos, solicitudes y reservas del socio, donde pedir el registro de otro socio responde
+  404 como si no existiera.
 
 ## Estructura relevante
 

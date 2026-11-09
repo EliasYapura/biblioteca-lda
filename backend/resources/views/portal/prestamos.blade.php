@@ -30,7 +30,7 @@
                             @foreach ($activos as $prestamo)
                                 @php($vencido = $prestamo->estaVencido())
                                 @php($solicitud = $prestamo->solicitudesRenovacion->firstWhere('estado', \App\Models\SolicitudRenovacion::ESTADO_PENDIENTE))
-                                @php($motivoNoRenovable = $prestamo->motivoNoRenovable())
+                                @php($motivoNoRenovable = $motivosNoRenovable[$prestamo->id_prestamo])
                                 <tr class="{{ $vencido ? 'table-danger' : '' }}">
                                     <td>
                                         <strong>{{ $prestamo->ejemplar->libro->titulo }}</strong><br>

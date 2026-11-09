@@ -57,15 +57,21 @@ class PortalSocioController extends Controller
         return redirect()->route('portal.perfil')->with('success', 'Su contraseña fue actualizada correctamente.');
     }
 
-    public function prestamos(Request $request): View
+    public function prestamos(Request $request, SolicitudRenovacionService $solicitudes): View
     {
         $socio = $this->socio($request);
+        $activos = $socio->prestamos()->activos()
+            ->with(['ejemplar.libro', 'solicitudesRenovacion', 'socio'])
+            ->orderBy('fecha_vencimiento')->get();
 
         return view('portal.prestamos', [
             'socio' => $socio,
-            'activos' => $socio->prestamos()->activos()
-                ->with(['ejemplar.libro', 'solicitudesRenovacion'])
-                ->orderBy('fecha_vencimiento')->get(),
+            'activos' => $activos,
+            // La misma regla que aplica el servidor al pedir: la del préstamo y la del
+            // socio. Así no se ofrece un botón que termina en error.
+            'motivosNoRenovable' => $activos->mapWithKeys(
+                fn (Prestamo $prestamo) => [$prestamo->id_prestamo => $solicitudes->motivoNoRenovable($prestamo)]
+            ),
             'historial' => $socio->prestamos()->where('estado', Prestamo::ESTADO_DEVUELTO)
                 ->with('ejemplar.libro')->orderByDesc('fecha_devolucion')->limit(50)->get(),
             'solicitudes' => $socio->solicitudesRenovacion()

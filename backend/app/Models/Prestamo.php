@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Prestamo extends Model
 {
@@ -69,6 +70,16 @@ class Prestamo extends Model
     public function solicitudesRenovacion(): HasMany
     {
         return $this->hasMany(SolicitudRenovacion::class, 'id_prestamo', 'id_prestamo');
+    }
+
+    /**
+     * La solicitud de renovación más reciente, resuelta o no. Es la que muestra la
+     * aplicación al lado del préstamo: si está pendiente, o por qué la rechazaron.
+     */
+    public function ultimaSolicitud(): HasOne
+    {
+        return $this->hasOne(SolicitudRenovacion::class, 'id_prestamo', 'id_prestamo')
+            ->latestOfMany('id_solicitud');
     }
 
     /**

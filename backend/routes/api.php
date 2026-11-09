@@ -3,8 +3,11 @@
 use App\Http\Controllers\Api\CatalogoController;
 use App\Http\Controllers\Api\CirculacionController;
 use App\Http\Controllers\Api\CuentaController;
+use App\Http\Controllers\Api\PrestamoController;
 use App\Http\Controllers\Api\RegistroController;
+use App\Http\Controllers\Api\ReservaController;
 use App\Http\Controllers\Api\SesionController;
+use App\Http\Controllers\Api\SolicitudRenovacionController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -51,4 +54,24 @@ Route::middleware(['auth:sanctum', 'can:usar-app-socio'])->group(function () {
     Route::get('catalogo/libros/{libro}/circulacion', [CirculacionController::class, 'show'])
         ->whereNumber('libro')->name('api.circulacion.show');
     Route::get('catalogo/circulacion', [CirculacionController::class, 'index'])->name('api.circulacion.index');
+
+    // Préstamos y solicitudes de renovación del socio.
+    Route::prefix('prestamos')->name('api.prestamos.')->controller(PrestamoController::class)
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('{prestamo}', 'show')->whereNumber('prestamo')->name('show');
+            Route::post('{prestamo}/solicitudes-renovacion', 'solicitarRenovacion')
+                ->whereNumber('prestamo')->name('solicitar-renovacion');
+        });
+    Route::get('solicitudes-renovacion', [SolicitudRenovacionController::class, 'index'])
+        ->name('api.solicitudes.index');
+
+    // Reservas del socio.
+    Route::prefix('reservas')->name('api.reservas.')->controller(ReservaController::class)
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::get('{reserva}', 'show')->whereNumber('reserva')->name('show');
+            Route::post('{reserva}/cancelacion', 'cancelar')->whereNumber('reserva')->name('cancelar');
+        });
 });

@@ -33,7 +33,10 @@ class SolicitudRenovacionService
         return DB::transaction(function () use ($prestamo) {
             $prestamo = Prestamo::lockForUpdate()->findOrFail($prestamo->id_prestamo);
 
-            if ($motivo = $prestamo->motivoNoRenovable()) {
+            // Una suspensión ya cumplida no debe impedir el pedido.
+            $prestamo->socio->regularizarSuspension();
+
+            if ($motivo = $this->motivoNoRenovable($prestamo)) {
                 throw ReglaNegocioException::con($motivo);
             }
 
@@ -70,7 +73,11 @@ class SolicitudRenovacionService
             $this->verificarPendiente($solicitud);
 
             // Se vuelve a validar: entre la solicitud y la aprobación el préstamo pudo
-            // vencer, devolverse o renovarse desde el mostrador.
+            // vencer, devolverse o renovarse desde el mostrador, y el socio pudo quedar
+            // sancionado o suspendido.
+            if ($motivo = $this->motivoDelSocio($solicitud->prestamo)) {
+                throw ReglaNegocioException::con($motivo);
+            }
             $this->prestamos->renovar($solicitud->prestamo);
 
             $solicitud->forceFill([
@@ -106,6 +113,41 @@ class SolicitudRenovacionService
     /**
      * Cantidad de solicitudes esperando resolución, para el aviso del menú.
      */
+    /**
+     * Motivo por el que el socio no puede pedir la renovación de este préstamo, o null.
+     *
+     * Suma a las reglas del préstamo (una sola renovación, antes del vencimiento) las
+     * del socio que fija RF-12: no puede renovar si está suspendido, sancionado o tiene
+     * otros préstamos vencidos. La aplicación las muestra antes de pedir, pero quien
+     * decide es el servidor: un pedido directo a la API no las puede saltear.
+     *
+     * La renovación desde el mostrador (PrestamoService::renovar) conserva la regla del
+     * sistema original, que sólo mira el préstamo.
+     */
+    public function motivoNoRenovable(Prestamo $prestamo): ?string
+    {
+        return $prestamo->motivoNoRenovable() ?? $this->motivoDelSocio($prestamo);
+    }
+
+    private function motivoDelSocio(Prestamo $prestamo): ?string
+    {
+        $socio = $prestamo->socio;
+
+        if ($socio->suspensionVigente()) {
+            return 'La cuenta del socio está suspendida hasta el '
+                .$socio->suspendido_hasta->format('d/m/Y').'.';
+        }
+        if ($socio->sancionado) {
+            return 'El socio está sancionado y no puede renovar préstamos.';
+        }
+
+        $otrosVencidos = $socio->prestamos()->vencidos()
+            ->where('id_prestamo', '!=', $prestamo->id_prestamo)
+            ->exists();
+
+        return $otrosVencidos ? 'El socio tiene otros préstamos vencidos sin devolver.' : null;
+    }
+
     public function cantidadPendientes(): int
     {
         return SolicitudRenovacion::query()->pendientes()->count();
