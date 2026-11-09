@@ -299,7 +299,7 @@ necesidad de un dispositivo físico para demostrarla.
 |---|---|
 | RNF-01 | Plataforma objetivo: Android. El código no debe tener dependencias que impidan compilar para iOS |
 | RNF-02 | Interfaz íntegramente en español, con fechas en formato `dd/mm/aaaa` y locale `es_AR` |
-| RNF-03 | La aplicación funciona sin conexión en esta etapa, al operar sobre datos locales |
+| RNF-03 | Sin conexión la aplicación no se rompe: avisa que no puede llegar al servidor y ofrece reintentar, y conserva la sesión para recuperarla con red. *(Actualizado: la versión inicial operaba sobre datos locales y funcionaba sin conexión; con la integración adelantada a esta etapa, los datos vienen del servidor.)* |
 | RNF-04 | Toda validación mostrada al usuario es **informativa**: la autoridad sobre las reglas de negocio es el servidor. La aplicación nunca es la única barrera |
 | RNF-05 | Las contraseñas no se registran en logs, no se almacenan en texto plano ni se muestran en pantalla |
 | RNF-06 | Los datos de demostración son ficticios, igual que en la Etapa 1 |
@@ -655,8 +655,15 @@ reglas de negocio y no sólo pantallas: cuatro migraciones, los modelos `Configu
 `SolicitudRenovacion`, el servicio de solicitudes, los impedimentos por suspensión, la bandeja del
 personal y la pantalla de configuración, con 27 pruebas nuevas.
 
-Quedan abiertos **RF-01 y RF-09**, el registro y la cancelación de reservas por el socio, que por
-ahora sólo existen en la capa local de la aplicación.
+Con la integración, **RF-01 y RF-09 también quedaron en Laravel**: el registro de la cuenta con DNI
+y correo (`POST /registro`) y la cancelación de la reserva por el propio socio
+(`POST /reservas/{id}/cancelacion`, con motivo opcional). Ya no queda ningún requerimiento que
+exista sólo en la aplicación.
+
+Al exponer RF-12 por la API apareció una brecha: las reglas del socio para pedir la renovación
+(suspensión, sanción y otros préstamos vencidos) las aplicaba la aplicación, pero no el servidor.
+Ahora las aplica `SolicitudRenovacionService`, al pedir y al aprobar, y el portal web deja de
+ofrecer el botón a quien no puede usarlo.
 
 ---
 

@@ -12,7 +12,7 @@ realiza pasa por estos endpoints. El sistema web del personal no cambia.
 | Rutas | `backend/routes/api.php` |
 | Pruebas | `backend/tests/Feature/Api/` |
 
-Estado de cada endpoint: ✅ implementado y probado · ⏳ planificado (se indica el hito).
+Estado de cada endpoint: ✅ implementado y probado. Todos los endpoints de la etapa están implementados.
 
 ---
 
@@ -148,14 +148,14 @@ campo y el segundo como aviso.
 | GET | `/catalogo/editoriales` | Público | Editoriales para el filtro | ✅ |
 | GET | `/catalogo/libros/{id}/circulacion` | Socio | Ejemplares disponibles y próxima devolución | ✅ |
 | GET | `/catalogo/circulacion` | Socio | Circulación de varios libros a la vez | ✅ |
-| GET | `/prestamos` | Socio | Préstamos propios, activos o historial | ⏳ Hito 4 |
-| GET | `/prestamos/{id}` | Socio | Un préstamo propio | ⏳ Hito 4 |
-| POST | `/prestamos/{id}/solicitudes-renovacion` | Socio | Pide la renovación | ⏳ Hito 4 |
-| GET | `/solicitudes-renovacion` | Socio | Solicitudes propias y su resolución | ⏳ Hito 4 |
-| GET | `/reservas` | Socio | Reservas propias, pendientes o historial | ⏳ Hito 4 |
-| GET | `/reservas/{id}` | Socio | Una reserva propia | ⏳ Hito 4 |
-| POST | `/reservas` | Socio | Reserva un ejemplar | ⏳ Hito 4 |
-| POST | `/reservas/{id}/cancelacion` | Socio | Cancela una reserva propia pendiente | ⏳ Hito 4 |
+| GET | `/prestamos` | Socio | Préstamos propios, activos o historial | ✅ |
+| GET | `/prestamos/{id}` | Socio | Un préstamo propio | ✅ |
+| POST | `/prestamos/{id}/solicitudes-renovacion` | Socio | Pide la renovación | ✅ |
+| GET | `/solicitudes-renovacion` | Socio | Solicitudes propias y su resolución | ✅ |
+| GET | `/reservas` | Socio | Reservas propias, pendientes o historial | ✅ |
+| GET | `/reservas/{id}` | Socio | Una reserva propia | ✅ |
+| POST | `/reservas` | Socio | Reserva un ejemplar | ✅ |
+| POST | `/reservas/{id}/cancelacion` | Socio | Cancela una reserva propia pendiente | ✅ |
 
 "Socio" significa con token válido de una cuenta de socio activa, vinculada a una ficha activa.
 
@@ -364,28 +364,36 @@ socio autenticado, nunca buscando por identificador en la tabla completa. Pedir 
 identificador de un préstamo ajeno responde `404`, igual que uno inexistente, y no `403`,
 para no confirmar que existe.
 
-### 6.1. `GET /prestamos?estado=activos|historial` ⏳ Hito 4
+### 6.1. `GET /prestamos?estado=activos|historial` ✅
 
 - `activos` (por defecto): préstamos sin devolver, vencidos incluidos.
 - `historial`: devueltos, del más reciente al más antiguo.
 
 Paginado de `Prestamo`.
 
-### 6.2. `GET /prestamos/{id}` ⏳ Hito 4
+### 6.2. `GET /prestamos/{id}` ✅
 
 `{ "data": Prestamo }` · `404`
 
-### 6.3. `POST /prestamos/{id}/solicitudes-renovacion` ⏳ Hito 4
+### 6.3. `POST /prestamos/{id}/solicitudes-renovacion` ✅
 
 Sin cuerpo. **No renueva**: deja una solicitud pendiente que resuelve el personal desde el
 sistema web (corrección de cátedra sobre RF-12).
 
 - `201` → `{ "data": SolicitudRenovacion }`
-- `409 regla_negocio`: por ejemplo, si ya hay una solicitud pendiente, el préstamo ya fue
-  renovado, venció o la cuenta está suspendida.
+- `409 regla_negocio` si:
+  - ya hay una solicitud pendiente para el préstamo;
+  - el préstamo ya fue renovado o venció;
+  - el socio está suspendido o sancionado;
+  - el socio tiene otros préstamos vencidos.
 - `404`
 
-### 6.4. `GET /solicitudes-renovacion` ⏳ Hito 4
+Las reglas del socio (suspensión, sanción, otros vencidos) son las de RF-12. Las aplica el
+servidor, no sólo la aplicación: un pedido directo a la API no las puede saltear. Se vuelven a
+verificar al aprobar, porque mientras tanto el socio pudo quedar sancionado. La renovación
+directa desde el mostrador conserva la regla del sistema original, que sólo mira el préstamo.
+
+### 6.4. `GET /solicitudes-renovacion` ✅
 
 Solicitudes propias con su resolución, de la más reciente a la más antigua. Paginado de
 `SolicitudRenovacion`.
@@ -394,18 +402,18 @@ Solicitudes propias con su resolución, de la más reciente a la más antigua. P
 
 ## 7. Reservas 🔒
 
-### 7.1. `GET /reservas?estado=pendientes|historial` ⏳ Hito 4
+### 7.1. `GET /reservas?estado=pendientes|historial` ✅
 
 - `pendientes` (por defecto): reservas en estado `pendiente`, vencidas incluidas.
 - `historial`: ejecutadas y canceladas.
 
 Paginado de `Reserva`.
 
-### 7.2. `GET /reservas/{id}` ⏳ Hito 4
+### 7.2. `GET /reservas/{id}` ✅
 
 `{ "data": Reserva }` · `404` si no existe o es de otro socio.
 
-### 7.3. `POST /reservas` ⏳ Hito 4
+### 7.3. `POST /reservas` ✅
 
 | Campo | Tipo | Reglas |
 |---|---|---|
@@ -433,7 +441,7 @@ pedido está en curso.
 deja de ofrecerse en el catálogo. Vuelve a `disponible` si se cancela. Al retirarlo en el
 mostrador, la reserva se convierte en préstamo y el ejemplar pasa a `prestado`.
 
-### 7.4. `POST /reservas/{id}/cancelacion` ⏳ Hito 4
+### 7.4. `POST /reservas/{id}/cancelacion` ✅
 
 | Campo | Tipo | Reglas |
 |---|---|---|
@@ -484,23 +492,35 @@ No incluye las imágenes del DNI: la aplicación no las usa y son el dato más s
 `destacado` (bool) y `disponible` (bool: al menos un ejemplar disponible). En el detalle se
 agrega `descripcion`.
 
-### Prestamo ⏳
+### Prestamo ✅
 
-`id_prestamo`, `tipo` (`normal` | `sala`), `fecha_retiro`, `fecha_vencimiento`,
-`fecha_devolucion` (null si no se devolvió), `renovado` (bool), `estado`, `vencido` (bool,
-calculado en el servidor), `libro` (`id_libro`, `titulo`, `autor`), `ejemplar`
-(`id_ejemplar`, `codigo_ejemplar`) y `solicitud_renovacion`, la última solicitud o null.
+`id_prestamo`, `id_socio`, `id_ejemplar`, `id_reserva` (null si no vino de una reserva),
+`tipo` (`normal` | `sala`), `fecha_retiro`, `fecha_vencimiento`, `fecha_devolucion` (null si
+no se devolvió), `observacion_devolucion`, `renovado` (bool), `estado`, `vencido` (bool) y
+`dias_retraso` (int, en días hábiles), los dos calculados en el servidor, `libro`
+(LibroResumen), `ejemplar` (EjemplarResumen) y `solicitud_renovacion`, la última
+solicitud, resuelta o no, o null.
 
-### SolicitudRenovacion ⏳
+### LibroResumen y EjemplarResumen ✅
 
-`id_solicitud`, `id_prestamo`, `fecha_solicitud`, `estado` (`pendiente` | `aprobada` |
-`rechazada`), `fecha_resolucion` y `motivo_resolucion` (null mientras está pendiente).
+El libro y el ejemplar dentro de un préstamo o una reserva. LibroResumen: `id_libro`,
+`titulo`, `autor`, `isbn`, `edicion`, `editorial`, `disciplina` y `fecha_alta`, sin
+descripción, portada ni disponibilidad. EjemplarResumen: `id_ejemplar`, `id_libro`,
+`codigo_ejemplar` y `estado`.
 
-### Reserva ⏳
+### SolicitudRenovacion ✅
 
-`id_reserva`, `fecha_inicio`, `fecha_fin`, `estado` (`pendiente` | `ejecutada` |
-`cancelada`), `vencida` (bool: pendiente con `fecha_fin` pasada), `fecha_retiro`,
-`fecha_cancelacion`, `motivo_cancelacion`, `libro` y `ejemplar` (como en `Prestamo`).
+`id_solicitud`, `id_prestamo`, `id_socio`, `fecha_solicitud`, `estado` (`pendiente` |
+`aprobada` | `rechazada`), `fecha_resolucion` y `motivo_resolucion` (null mientras está
+pendiente). No informa quién del personal la resolvió.
+
+### Reserva ✅
+
+`id_reserva`, `id_socio`, `id_ejemplar`, `fecha_inicio` y `fecha_fin` (`AAAA-MM-DD`, sin
+hora), `estado` (`pendiente` | `ejecutada` | `cancelada`), `vencida` (bool: pendiente y con
+el día de retiro, `fecha_inicio`, ya pasado), `fecha_retiro`, `fecha_cancelacion`,
+`motivo_cancelacion`, `fecha_creacion`, `libro` (LibroResumen) y `ejemplar`
+(EjemplarResumen).
 
 ---
 
