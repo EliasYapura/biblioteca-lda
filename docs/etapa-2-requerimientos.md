@@ -91,10 +91,16 @@ un socio activo que todavía no tenga acceso. El registro desde la aplicación *
 socio ya existente**: la persona ingresa su DNI, la aplicación comprueba que corresponda a un socio
 activo sin cuenta asociada, y recién entonces le permite definir su usuario y contraseña.
 
-Se descartó la alternativa de que el registro cree el socio completo, porque exigiría subir las dos
-imágenes del DNI desde el teléfono, agregar un estado de "socio pendiente de aprobación" al modelo de
-datos y un módulo de validación en el backend. El alta de socio es presencial y con verificación de
-identidad; replicarla sin control desde un teléfono debilitaría el proceso en lugar de mejorarlo.
+Que el registro cree el socio completo, con las imágenes del DNI cargadas desde el teléfono, es
+técnicamente posible, pero implica un circuito entero: la carga de las fotos en la aplicación, un
+endpoint que reciba y valide los archivos, su guardado en almacenamiento privado, un estado de "socio
+pendiente de aprobación" en el modelo de datos, una bandeja en el sistema web para que el personal
+revise y apruebe o rechace, y el aviso del resultado al socio. Además, una foto del DNI no prueba la
+identidad por sí sola: validarla de forma automática requiere un servicio externo de validación de
+identidad, y sin él alguien del personal tiene que revisarla y confirmar que la persona es alumno o
+profesor. Por el tiempo disponible se priorizó la integración con Laravel que exige la consigna, y el
+registro se resolvió con una verificación contra la ficha de un socio ya dado de alta en la
+biblioteca. La preinscripción desde la aplicación queda como mejora futura.
 
 Reglas del registro:
 
