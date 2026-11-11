@@ -144,7 +144,7 @@ class ReglasBiblioteca {
     DateTime? momento,
   }) {
     if (item.tieneSolicitudPendiente) {
-      return 'Ya pediste la renovación de este préstamo. La biblioteca la está '
+      return 'Ya pidió la renovación de este préstamo. La biblioteca la está '
           'revisando.';
     }
 
@@ -160,7 +160,7 @@ class ReglasBiblioteca {
     // personal todavía puede renovarlo desde el mostrador si algo cambia.
     if (item.solicitud?.fueRechazada ?? false) {
       return 'La biblioteca ya rechazó la renovación de este préstamo. Se pide una '
-          'sola vez: si necesitás más tiempo, consultá en la biblioteca.';
+          'sola vez: si necesita más tiempo, consulte en la biblioteca.';
     }
 
     return null;
@@ -175,7 +175,7 @@ class ReglasBiblioteca {
 
   /// Texto único para la suspensión, con su fecha de fin.
   static String _mensajeSuspension(Socio socio) =>
-      'Tu cuenta está suspendida hasta el '
+      'Su cuenta está suspendida hasta el '
       '${Fechas.corta(socio.suspendidoHasta!)}.';
 
   /// Motivo por el que la reserva no se puede cancelar, o `null` si sí se puede.

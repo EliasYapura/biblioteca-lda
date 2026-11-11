@@ -65,7 +65,7 @@ class ValidacionExcepcion implements Exception {
 /// El token venció o fue revocado: hay que volver a ingresar. API: `401 no_autenticado`.
 class SesionVencidaExcepcion implements Exception {
   const SesionVencidaExcepcion([
-    this.mensaje = 'Tu sesión venció. Ingresá nuevamente.',
+    this.mensaje = 'Su sesión venció. Ingrese nuevamente.',
   ]);
 
   final String mensaje;
@@ -104,7 +104,7 @@ class DemasiadosIntentosExcepcion implements Exception {
 class SinConexionExcepcion implements Exception {
   const SinConexionExcepcion([
     this.mensaje =
-        'No pudimos conectarnos con la biblioteca. Revisá tu conexión e intentá de nuevo.',
+        'No pudimos conectarnos con la biblioteca. Revise su conexión e intente de nuevo.',
   ]);
 
   final String mensaje;
@@ -117,7 +117,7 @@ class SinConexionExcepcion implements Exception {
 /// del contrato.
 class ErrorServidorExcepcion implements Exception {
   const ErrorServidorExcepcion([
-    this.mensaje = 'Ocurrió un error en el servidor. Intentá nuevamente más tarde.',
+    this.mensaje = 'Ocurrió un error en el servidor. Intente nuevamente más tarde.',
   ]);
 
   final String mensaje;
@@ -140,5 +140,5 @@ String mensajeDeError(Object error) => switch (error) {
   DemasiadosIntentosExcepcion(:final mensaje) => mensaje,
   SinConexionExcepcion(:final mensaje) => mensaje,
   ErrorServidorExcepcion(:final mensaje) => mensaje,
-  _ => 'Ocurrió un error inesperado. Intentá nuevamente.',
+  _ => 'Ocurrió un error inesperado. Intente nuevamente.',
 };

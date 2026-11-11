@@ -16,8 +16,10 @@ class RegistroRequest extends VerificarRegistroRequest
     {
         return [
             ...parent::rules(),
-            // Mismas reglas que el alta de usuarios del sistema web.
-            'nombre_usuario' => ['required', 'string', 'max:50', 'regex:/^[a-z0-9._-]+$/', Rule::unique('usuarios', 'nombre_usuario')],
+            // Las reglas del alta de usuarios del sistema web, más un mínimo de 4
+            // caracteres: el mismo que pide la aplicación, para que un pedido directo a
+            // la API no pueda crear un usuario que la aplicación no permite.
+            'nombre_usuario' => ['required', 'string', 'min:4', 'max:50', 'regex:/^[a-z0-9._-]+$/', Rule::unique('usuarios', 'nombre_usuario')],
             'password' => ['required', 'string', 'min:6', 'confirmed'],
         ];
     }
@@ -27,7 +29,8 @@ class RegistroRequest extends VerificarRegistroRequest
         return [
             ...parent::messages(),
             'nombre_usuario.required' => 'Elija un nombre de usuario.',
-            'nombre_usuario.max' => 'El nombre de usuario no puede superar los 50 caracteres.',
+            'nombre_usuario.min' => 'El nombre de usuario debe tener al menos 4 caracteres.',
+            'nombre_usuario.max' =>'El nombre de usuario no puede superar los 50 caracteres.',
             'nombre_usuario.regex' => 'El nombre de usuario solo puede contener minúsculas, números, puntos, guiones y guiones bajos.',
             'nombre_usuario.unique' => 'Ese nombre de usuario ya está en uso. Elija otro.',
             'password.required' => 'Elija una contraseña.',

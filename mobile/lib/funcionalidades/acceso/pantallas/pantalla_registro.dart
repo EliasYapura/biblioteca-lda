@@ -143,7 +143,7 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
                   Text(
                     enPasoCuenta
                         ? 'Paso 2 de 2: elija su usuario y contraseña.'
-                        : 'Paso 1 de 2: verifiquemos que ya seas socio.',
+                        : 'Paso 1 de 2: verifiquemos que ya sea socio.',
                     style: tema.textTheme.muted,
                   ),
                   const SizedBox(height: 24),
@@ -198,7 +198,7 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
             ShadInputFormField(
               id: 'correo',
               label: const Text('Correo electrónico'),
-              placeholder: const Text('El que registraste en la biblioteca'),
+              placeholder: const Text('El que registró en la biblioteca'),
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.done,
               autofillHints: const [AutofillHints.email],
@@ -219,9 +219,9 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
       ),
       const SizedBox(height: 8),
       Text(
-        'Pedimos los dos datos para confirmar que la cuenta es tuya. Si todavía '
-        'no sos socio, o no recordás qué correo dejaste, acercate a la biblioteca '
-        'con tu DNI.',
+        'Pedimos los dos datos para confirmar que la cuenta es suya. Si todavía '
+        'no es socio, o no recuerda qué correo dejó, acérquese a la biblioteca '
+        'con su DNI.',
         style: ShadTheme.of(context).textTheme.muted,
       ),
       const SizedBox(height: 20),
@@ -248,7 +248,7 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
             ShadInputFormField(
               id: 'usuario',
               label: const Text('Usuario'),
-              placeholder: const Text('Con el que vas a ingresar'),
+              placeholder: const Text('Con el que va a ingresar'),
               textInputAction: TextInputAction.next,
               validator: (valor) {
                 final usuario = valor.trim();

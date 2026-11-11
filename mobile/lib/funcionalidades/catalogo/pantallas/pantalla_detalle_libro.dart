@@ -195,10 +195,10 @@ class _InvitacionAIngresar extends StatelessWidget {
       const SizedBox(height: 12),
       ShadAlert(
         icon: const Icon(LucideIcons.lock),
-        title: const Text('Ingresá para reservar'),
+        title: const Text('Ingrese para reservar'),
         description: const Text(
-          'Con tu cuenta de socio vas a ver los ejemplares disponibles, cuándo '
-          'vuelve el próximo y vas a poder reservarlo.',
+          'Con su cuenta de socio va a ver los ejemplares disponibles, cuándo '
+          'vuelve el próximo y va a poder reservarlo.',
         ),
       ),
       const SizedBox(height: 12),
@@ -299,7 +299,7 @@ class _BloqueReserva extends ConsumerWidget {
               ? 'Por ahora no hay ninguna copia libre de este libro.'
               : 'El próximo ejemplar se devuelve el '
                     '${Fechas.corta(circulacion.proximaDevolucion!)}. '
-                    'Volvé a consultar después de esa fecha.',
+                    'Vuelva a consultar después de esa fecha.',
         ),
       );
     }
@@ -333,7 +333,7 @@ class _BloqueReserva extends ConsumerWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'No podés reservar este libro',
+                    'No puede reservar este libro',
                     style: tema.textTheme.small.copyWith(
                       fontWeight: FontWeight.w700,
                       color: colores.atencion,
@@ -420,7 +420,7 @@ class _DialogoReservaState extends ConsumerState<_DialogoReserva> {
         ShadToast(
           title: const Text('Reserva registrada'),
           description: Text(
-            'Pasá a retirar ${widget.libro.titulo} el '
+            'Pase a retirar ${widget.libro.titulo} el '
             '${Fechas.corta(_retiro)}.',
           ),
         ),
@@ -517,7 +517,7 @@ class _DialogoReservaState extends ConsumerState<_DialogoReserva> {
             ),
             const SizedBox(height: 10),
             Text(
-              'Si lo retirás ese día, el préstamo vence el '
+              'Si lo retira ese día, el préstamo vence el '
               '${Fechas.corta(DiasHabiles.calcularFechaVencimiento(_retiro))}.',
               style: tema.textTheme.muted,
             ),

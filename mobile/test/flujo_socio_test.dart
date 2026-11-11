@@ -79,7 +79,7 @@ void main() {
   Future<void> registrarEIngresar(WidgetTester tester) async {
     // Sin sesión la aplicación abre en el catálogo público: se pasa al ingreso.
     await pulsar(tester, find.widgetWithText(ShadButton, 'Ingresar'));
-    await pulsar(tester, find.text('Registrate'));
+    await pulsar(tester, find.text('Regístrese'));
 
     await escribir(tester, 0, dni);
     await escribir(tester, 1, correo);
@@ -117,7 +117,7 @@ void main() {
 
     // El panel saluda por el nombre y muestra el cupo de préstamos.
     expect(find.textContaining('Hola, Martín'), findsOneWidget);
-    expect(find.text('Libros en tu poder'), findsOneWidget);
+    expect(find.text('Libros en su poder'), findsOneWidget);
     expect(find.text('0 de 3'), findsOneWidget);
     expect(find.text('Novedades del catálogo'), findsOneWidget);
   });
@@ -199,7 +199,7 @@ void main() {
 
     // Y se vuelve al panel, que es desde donde se abrió.
     expect(find.text('Detalle del libro'), findsNothing);
-    expect(find.text('Libros en tu poder'), findsOneWidget);
+    expect(find.text('Libros en su poder'), findsOneWidget);
   });
 
   testWidgets('préstamos y reservas arrancan vacíos para un socio nuevo', (
@@ -209,10 +209,10 @@ void main() {
     await registrarEIngresar(tester);
 
     await irA(tester, 'Préstamos');
-    expect(find.text('No tenés libros prestados'), findsOneWidget);
+    expect(find.text('No tiene libros prestados'), findsOneWidget);
 
     await irA(tester, 'Reservas');
-    expect(find.text('No tenés reservas pendientes'), findsOneWidget);
+    expect(find.text('No tiene reservas pendientes'), findsOneWidget);
   });
 
   testWidgets('el perfil muestra los datos y el estado de sanción', (
@@ -267,7 +267,7 @@ void main() {
 
     await irA(tester, 'Reservas');
 
-    expect(find.text('No tenés reservas pendientes'), findsNothing);
+    expect(find.text('No tiene reservas pendientes'), findsNothing);
     expect(find.text('Fundamentos de Algoritmos'), findsOneWidget);
     expect(find.textContaining('Fecha de retiro'), findsOneWidget);
   });

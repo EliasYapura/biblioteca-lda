@@ -60,8 +60,8 @@ class _Activos extends ConsumerWidget {
     return switch (activos) {
       AsyncValue(:final value?) when value.isEmpty => const EstadoVacio(
         icono: LucideIcons.bookOpen,
-        titulo: 'No tenés libros prestados',
-        detalle: 'Cuando retires un libro de la biblioteca, lo vas a ver acá.',
+        titulo: 'No tiene libros prestados',
+        detalle: 'Cuando retire un libro de la biblioteca, lo va a ver acá.',
       ),
       AsyncValue(:final value?) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -85,7 +85,7 @@ class _Activos extends ConsumerWidget {
       AsyncError(:final error) => Padding(
         padding: const EdgeInsets.only(top: 12),
         child: ErrorConReintento(
-          titulo: 'No pudimos cargar tus préstamos',
+          titulo: 'No pudimos cargar sus préstamos',
           error: error,
           onReintentar: () => ref.invalidate(prestamosActivosProvider),
         ),
@@ -105,7 +105,7 @@ class _Historial extends ConsumerWidget {
     return switch (historial) {
       AsyncValue(:final value?) when value.isEmpty => const EstadoVacio(
         icono: LucideIcons.book,
-        titulo: 'Todavía no devolviste ningún libro',
+        titulo: 'Todavía no devolvió ningún libro',
       ),
       AsyncValue(:final value?) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

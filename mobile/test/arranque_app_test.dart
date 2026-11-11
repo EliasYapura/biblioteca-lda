@@ -85,7 +85,7 @@ void main() {
 
     expect(find.text('Detalle del libro'), findsOneWidget);
     expect(find.text('Ficha'), findsOneWidget);
-    expect(find.text('Ingresá para reservar'), findsOneWidget);
+    expect(find.text('Ingrese para reservar'), findsOneWidget);
     // La circulación es sólo para socios.
     expect(find.text('Reservar un ejemplar'), findsNothing);
     expect(find.textContaining('disponibles de'), findsNothing);
@@ -97,7 +97,7 @@ void main() {
     await montar(tester);
     await irAlIngreso(tester);
 
-    expect(find.text('Registrate'), findsOneWidget);
+    expect(find.text('Regístrese'), findsOneWidget);
 
     await pulsar(tester, find.text('Ver el catálogo'));
 
@@ -105,11 +105,11 @@ void main() {
   });
 
   testWidgets('si la sesión venció, el ingreso lo explica', (tester) async {
-    await montar(tester, avisoDeSesion: 'Tu sesión venció. Ingresá nuevamente.');
+    await montar(tester, avisoDeSesion: 'Su sesión venció. Ingrese nuevamente.');
     await irAlIngreso(tester);
 
     expect(find.text('Sesión cerrada'), findsOneWidget);
-    expect(find.text('Tu sesión venció. Ingresá nuevamente.'), findsOneWidget);
+    expect(find.text('Su sesión venció. Ingrese nuevamente.'), findsOneWidget);
   });
 
   testWidgets('el ingreso valida los campos vacíos', (tester) async {
@@ -126,21 +126,21 @@ void main() {
     await montar(tester);
     await irAlIngreso(tester);
 
-    await pulsar(tester, find.text('Registrate'));
+    await pulsar(tester, find.text('Regístrese'));
 
     expect(find.text('Crear cuenta'), findsOneWidget);
     expect(find.textContaining('Paso 1 de 2'), findsOneWidget);
 
     await pulsar(tester, find.text('Volver'));
 
-    expect(find.text('Registrate'), findsOneWidget);
+    expect(find.text('Regístrese'), findsOneWidget);
   });
 
   testWidgets('el registro valida el formato del DNI', (tester) async {
     await montar(tester);
     await irAlIngreso(tester);
 
-    await pulsar(tester, find.text('Registrate'));
+    await pulsar(tester, find.text('Regístrese'));
 
     // ShadInput no usa el TextField de Material: el campo editable es un
     // EditableText.

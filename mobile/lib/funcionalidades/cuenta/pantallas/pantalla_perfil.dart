@@ -104,7 +104,7 @@ class PantallaPerfil extends ConsumerWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Para corregir cualquiera de estos datos, acercate a la '
+                  'Para corregir cualquiera de estos datos, acérquese a la '
                   'biblioteca.',
                   style: tema.textTheme.muted,
                 ),
@@ -208,32 +208,32 @@ class _EstadoDeLaCuenta extends ConsumerWidget {
         .length;
     final avisoVencidos = vencidos == 0
         ? ''
-        : ' Además, tenés ${_prestamosVencidos(vencidos)} sin devolver.';
+        : ' Además, tiene ${_prestamosVencidos(vencidos)} sin devolver.';
 
     final (color, icono, titulo, detalle) = switch (socio) {
       _ when suspendido => (
         colores.problema,
         LucideIcons.ban,
         'Cuenta suspendida',
-        'Acumulaste ${ReglasBiblioteca.sancionesParaSuspender} sanciones. '
-            'Hasta el ${Fechas.corta(socio.suspendidoHasta!)} no podés pedir, '
+        'Acumuló ${ReglasBiblioteca.sancionesParaSuspender} sanciones. '
+            'Hasta el ${Fechas.corta(socio.suspendidoHasta!)} no puede pedir, '
             'reservar ni renovar. Faltan '
             '${socio.diasDeSuspensionRestantes()} día(s).',
       ),
       _ when socio.sancionado => (
         colores.atencion,
         LucideIcons.triangleAlert,
-        'Tenés $sanciones de ${ReglasBiblioteca.sancionesParaSuspender} '
+        'Tiene $sanciones de ${ReglasBiblioteca.sancionesParaSuspender} '
             'sanciones',
-        'No podés pedir ni reservar libros. Al llegar a '
+        'No puede pedir ni reservar libros. Al llegar a '
             '${ReglasBiblioteca.sancionesParaSuspender} la cuenta queda '
             'suspendida por un tiempo.$avisoVencidos',
       ),
       _ when vencidos > 0 => (
         colores.problema,
         LucideIcons.clock,
-        'Tenés ${_prestamosVencidos(vencidos)}',
-        'Hasta devolver${vencidos == 1 ? 'lo' : 'los'} no podés pedir, reservar ni '
+        'Tiene ${_prestamosVencidos(vencidos)}',
+        'Hasta devolver${vencidos == 1 ? 'lo' : 'los'} no puede pedir, reservar ni '
             'renovar. Ya ${vencidos == 1 ? 'está' : 'están'} fuera de término: al '
             'devolver${vencidos == 1 ? 'lo' : 'los'} se registra una sanción.',
       ),
@@ -241,7 +241,7 @@ class _EstadoDeLaCuenta extends ConsumerWidget {
         colores.correcto,
         LucideIcons.circleCheck,
         'Sin sanciones',
-        'Podés pedir prestados y reservar libros con normalidad.',
+        'Puede pedir prestados y reservar libros con normalidad.',
       ),
     };
 
@@ -349,7 +349,7 @@ class _InterruptorAvisosState extends ConsumerState<_InterruptorAvisos> {
           const ShadToast.destructive(
             title: Text('Avisos no habilitados'),
             description: Text(
-              'Android no concedió el permiso de notificaciones. Podés '
+              'Android no concedió el permiso de notificaciones. Puede '
               'habilitarlo desde los ajustes del teléfono.',
             ),
           ),
@@ -375,7 +375,7 @@ class _InterruptorAvisosState extends ConsumerState<_InterruptorAvisos> {
               Text('Avisos de vencimiento', style: tema.textTheme.small),
               const SizedBox(height: 2),
               Text(
-                'Te avisamos ${PlanificadorAvisos.diasDeAnticipacion} días '
+                'Le avisamos ${PlanificadorAvisos.diasDeAnticipacion} días '
                 'antes y el día que vence cada préstamo.',
                 style: tema.textTheme.muted,
               ),

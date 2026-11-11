@@ -81,7 +81,7 @@ class _PantallaCatalogoState extends ConsumerState<PantallaCatalogo> {
       onNotification: _alDesplazar,
       child: Pagina(
         titulo: 'Catálogo',
-        subtitulo: 'Buscá por título, autor o ISBN',
+        subtitulo: 'Busque por título, autor o ISBN',
         acciones: [
           if (!haySesion)
             ShadButton(
@@ -128,7 +128,7 @@ class _PantallaCatalogoState extends ConsumerState<PantallaCatalogo> {
                 titulo: 'Sin resultados',
                 detalle: filtros.estaVacio
                     ? 'El catálogo está vacío.'
-                    : 'Probá con otro término o quitá algún filtro.',
+                    : 'Pruebe con otro término o quite algún filtro.',
               ),
               AsyncData(:final value) => _Resultados(
                 estado: value,
@@ -248,7 +248,7 @@ class _SesionSinVerificarState extends ConsumerState<_SesionSinVerificar> {
       if (!mounted) return;
       ShadToaster.of(context).show(
         ShadToast.destructive(
-          title: Text(tituloDeError(e, 'No pudimos recuperar tu sesión')),
+          title: Text(tituloDeError(e, 'No pudimos recuperar su sesión')),
           description: Text(mensajeDeError(e)),
         ),
       );
@@ -262,13 +262,13 @@ class _SesionSinVerificarState extends ConsumerState<_SesionSinVerificar> {
     padding: const EdgeInsets.only(bottom: 12),
     child: ShadAlert(
       icon: const Icon(LucideIcons.cloudOff),
-      title: const Text('Tu sesión sigue guardada'),
+      title: const Text('Su sesión sigue guardada'),
       description: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
             'No pudimos verificarla porque no había conexión. Cuando vuelva, '
-            'recuperala sin ingresar de nuevo.',
+            'recupérela sin ingresar de nuevo.',
           ),
           const SizedBox(height: 8),
           ShadButton.outline(

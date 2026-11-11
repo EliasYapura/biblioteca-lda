@@ -60,8 +60,8 @@ class _Pendientes extends ConsumerWidget {
         children: [
           const EstadoVacio(
             icono: LucideIcons.bookmark,
-            titulo: 'No tenés reservas pendientes',
-            detalle: 'Buscá un libro en el catálogo y reservá un ejemplar.',
+            titulo: 'No tiene reservas pendientes',
+            detalle: 'Busque un libro en el catálogo y reserve un ejemplar.',
           ),
           ShadButton.outline(
             onPressed: () => context.go(Rutas.catalogo),
@@ -80,7 +80,7 @@ class _Pendientes extends ConsumerWidget {
       AsyncError(:final error) => Padding(
         padding: const EdgeInsets.only(top: 12),
         child: ErrorConReintento(
-          titulo: 'No pudimos cargar tus reservas',
+          titulo: 'No pudimos cargar sus reservas',
           error: error,
           onReintentar: () => ref.invalidate(reservasPendientesProvider),
         ),

@@ -58,7 +58,7 @@ class _TarjetaReservaState extends ConsumerState<TarjetaReserva> {
             child: ShadInputFormField(
               id: 'motivo',
               label: const Text('Motivo'),
-              placeholder: const Text('Por qué ya no la necesitás'),
+              placeholder: const Text('Por qué ya no la necesita'),
               maxLines: 2,
               validator: (valor) {
                 final motivo = valor.trim();
@@ -152,7 +152,7 @@ class _TarjetaReservaState extends ConsumerState<TarjetaReserva> {
                         Text(
                           dias < 0
                               ? 'Debías retirarlo ${Fechas.relativo(dias)}'
-                              : 'Retiralo ${Fechas.relativo(dias)}',
+                              : 'Retírelo ${Fechas.relativo(dias)}',
                           style: tema.textTheme.small.copyWith(
                             color: color,
                             fontWeight: FontWeight.w700,
@@ -171,7 +171,7 @@ class _TarjetaReservaState extends ConsumerState<TarjetaReserva> {
             ),
             const SizedBox(height: 10),
             Text(
-              'Si lo retirás en término, el préstamo vence el '
+              'Si lo retira en término, el préstamo vence el '
               '${Fechas.corta(reserva.vencimientoSiRetira)}.',
               style: tema.textTheme.muted,
             ),

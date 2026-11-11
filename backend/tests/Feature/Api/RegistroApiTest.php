@@ -122,6 +122,18 @@ class RegistroApiTest extends TestCase
             ->assertJsonPath('errores.nombre_usuario.0', 'Ese nombre de usuario ya está en uso. Elija otro.');
     }
 
+    public function test_el_nombre_de_usuario_tiene_al_menos_4_caracteres(): void
+    {
+        $socio = $this->socio();
+
+        // El mismo mínimo que pide la aplicación: un pedido directo no lo saltea.
+        $this->registrar($socio, 'abc')
+            ->assertUnprocessable()
+            ->assertJsonPath('errores.nombre_usuario.0', 'El nombre de usuario debe tener al menos 4 caracteres.');
+
+        $this->registrar($socio, 'abcd')->assertCreated();
+    }
+
     public function test_valida_el_formato_de_los_datos(): void
     {
         $this->postJson('/api/v1/registro', [

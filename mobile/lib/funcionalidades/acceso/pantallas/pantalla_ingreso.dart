@@ -160,7 +160,7 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
                   // ShadButton no se ajusta al ancho disponible, así que una
                   // etiqueta larga desborda en pantallas angostas.
                   Text(
-                    '¿Todavía no tenés cuenta?',
+                    '¿Todavía no tiene cuenta?',
                     style: tema.textTheme.muted,
                     textAlign: TextAlign.center,
                   ),
@@ -168,12 +168,12 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
                     onPressed: _enviando
                         ? null
                         : () => context.go(Rutas.registro),
-                    child: const Text('Registrate'),
+                    child: const Text('Regístrese'),
                   ),
                   const SizedBox(height: 8),
                   // El catálogo es público (enunciado de la Etapa 2, punto 1).
                   Text(
-                    'También podés consultar el catálogo sin cuenta.',
+                    'También puede consultar el catálogo sin cuenta.',
                     style: tema.textTheme.muted,
                     textAlign: TextAlign.center,
                   ),

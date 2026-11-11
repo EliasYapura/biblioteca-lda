@@ -240,7 +240,7 @@ void main() {
   test('un error desconocido no muestra su texto técnico', () {
     expect(
       mensajeDeError(StateError('Bad state: null check operator')),
-      'Ocurrió un error inesperado. Intentá nuevamente.',
+      'Ocurrió un error inesperado. Intente nuevamente.',
     );
   });
 }
