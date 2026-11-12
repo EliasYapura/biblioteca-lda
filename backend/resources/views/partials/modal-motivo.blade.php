@@ -1,9 +1,12 @@
 {{--
     Modal de confirmación que exige un motivo (bajas lógicas, cancelaciones, levantar sanción).
     Parámetros: $id, $titulo, $pregunta, $boton, $metodo (POST/DELETE), $color (danger/warning/success)
-    y opcionalmente $action (si no se indica, la toma del botón que abre el modal: data-action).
+    y opcionalmente $action (si no se indica, la toma del botón que abre el modal: data-action)
+    y $motivoOpcional (true cuando el motivo no es obligatorio, como al cancelar el socio) y
+    $cerrar (texto del botón que cierra sin confirmar; por defecto "Cancelar").
 --}}
 @php($color ??= 'danger')
+@php($motivoOpcional ??= false)
 
 <div class="modal fade" id="{{ $id }}" tabindex="-1" aria-labelledby="{{ $id }}-titulo" aria-hidden="true">
     <div class="modal-dialog">
@@ -23,13 +26,13 @@
                         {{ $pregunta }} <strong data-nombre>{{ $nombre ?? '' }}</strong>
                     </div>
                     <div class="mb-3">
-                        <label for="{{ $id }}-motivo" class="form-label">Motivo *</label>
-                        <textarea class="form-control" id="{{ $id }}-motivo" name="motivo" rows="3" required
-                            maxlength="1000" placeholder="Indique el motivo..."></textarea>
+                        <label for="{{ $id }}-motivo" class="form-label">{{ $motivoOpcional ? 'Motivo (opcional)' : 'Motivo *' }}</label>
+                        <textarea class="form-control" id="{{ $id }}-motivo" name="motivo" rows="3" @required(! $motivoOpcional)
+                            maxlength="{{ $motivoOpcional ? 500 : 1000 }}" placeholder="Indique el motivo..."></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ $cerrar ?? 'Cancelar' }}</button>
                     <button type="submit" class="btn btn-{{ $color }}">{{ $boton }}</button>
                 </div>
             </form>

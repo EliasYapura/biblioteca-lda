@@ -12,6 +12,11 @@
         </div>
 
         @can('portal-socio')
+            @if ($estado)
+                <div class="col-md-12">
+                    @include('portal.partials.estado-cuenta')
+                </div>
+            @endif
             <div class="col-md-4">
                 <div class="card">
                     <div class="card-body text-center">

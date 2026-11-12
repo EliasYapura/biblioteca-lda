@@ -91,7 +91,7 @@ class _Contenido extends StatelessWidget {
                 'Tiene ${resumen.sancionesAcumuladas} de '
                 '${ReglasBiblioteca.sancionesParaSuspender} sanciones',
             detalle:
-                'No puede pedir ni reservar libros. Al llegar a '
+                'No puede pedir, reservar ni renovar libros. Al llegar a '
                 '${ReglasBiblioteca.sancionesParaSuspender} la cuenta queda '
                 'suspendida por un tiempo.',
           ),

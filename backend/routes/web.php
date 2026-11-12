@@ -128,6 +128,8 @@ Route::middleware('auth')->group(function () {
                 ->name('prestamos.renovacion.solicitar');
             Route::get('reservas', 'reservas')->name('reservas.index');
             Route::get('reservas/nueva', 'createReserva')->name('reservas.create');
+            Route::post('reservas/{reserva}/cancelacion', 'cancelarReserva')
+                ->whereNumber('reserva')->name('reservas.cancelar');
             Route::post('reservas', 'storeReserva')->name('reservas.store');
             Route::get('libros/{libro}/ejemplares', 'ejemplaresDisponibles')->name('reservas.ejemplares');
         });

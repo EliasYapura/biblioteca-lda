@@ -9,10 +9,8 @@
 @endsection
 
 @section('content')
-    @if ($socio->sancionado)
-        <div class="alert alert-danger">
-            <i class="bi bi-exclamation-triangle-fill"></i> No puede hacer reservas porque se encuentra sancionado.
-        </div>
+    @if (! $estado->puedeOperar)
+        @include('portal.partials.estado-cuenta')
     @else
         <div class="row">
             <div class="col-lg-8">

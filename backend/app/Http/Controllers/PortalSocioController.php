@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\CambiarMiPasswordRequest;
+use App\Http\Requests\CancelarReservaSocioRequest;
 use App\Http\Requests\StoreReservaSocioRequest;
 use App\Models\Libro;
 use App\Models\Prestamo;
@@ -11,6 +12,7 @@ use App\Models\Socio;
 use App\Services\ReservaService;
 use App\Services\SolicitudRenovacionService;
 use App\Support\DiasHabiles;
+use App\Support\EstadoCuentaSocio;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,7 +32,9 @@ class PortalSocioController extends Controller
 
     public function perfil(Request $request): View
     {
-        return view('portal.perfil', ['socio' => $this->socio($request)]);
+        $socio = $this->socio($request);
+
+        return view('portal.perfil', ['socio' => $socio, 'estado' => EstadoCuentaSocio::de($socio)]);
     }
 
     public function imagenDni(Request $request, string $lado): StreamedResponse
@@ -66,6 +70,7 @@ class PortalSocioController extends Controller
 
         return view('portal.prestamos', [
             'socio' => $socio,
+            'estado' => EstadoCuentaSocio::de($socio),
             'activos' => $activos,
             // La misma regla que aplica el servidor al pedir: la del préstamo y la del
             // socio. Así no se ofrece un botón que termina en error.
@@ -101,7 +106,7 @@ class PortalSocioController extends Controller
 
         return redirect()
             ->route('portal.prestamos')
-            ->with('success', 'Solicitud enviada. La biblioteca va a revisarla y vas a ver acá el resultado.');
+            ->with('success', 'Solicitud enviada. La biblioteca va a revisarla y el resultado aparecerá en esta pantalla.');
     }
 
     public function reservas(Request $request): View
@@ -111,16 +116,37 @@ class PortalSocioController extends Controller
 
         return view('portal.reservas', [
             'socio' => $socio,
+            'estado' => EstadoCuentaSocio::de($socio),
             'pendientes' => $base(Reserva::ESTADO_PENDIENTE)->orderBy('fecha_inicio')->get(),
             'ejecutadas' => $base(Reserva::ESTADO_EJECUTADA)->orderByDesc('fecha_retiro')->limit(30)->get(),
             'canceladas' => $base(Reserva::ESTADO_CANCELADA)->orderByDesc('fecha_cancelacion')->limit(30)->get(),
         ]);
     }
 
+    /**
+     * El socio cancela su propia reserva pendiente (RF-09), igual que desde la aplicación.
+     *
+     * La reserva se busca entre las del socio autenticado: la de otro responde como
+     * inexistente. La cancelación la hace el mismo servicio que usan el personal y la
+     * API, que libera el ejemplar y rechaza una reserva que ya no está pendiente.
+     */
+    public function cancelarReserva(CancelarReservaSocioRequest $request, int $reserva): RedirectResponse
+    {
+        $propia = $this->socio($request)->reservas()->findOrFail($reserva);
+
+        $this->reservas->cancelar($propia, $request->motivo());
+
+        return redirect()->route('portal.reservas.index')
+            ->with('success', 'Reserva cancelada. El ejemplar quedó disponible nuevamente.');
+    }
+
     public function createReserva(Request $request): View
     {
+        $socio = $this->socio($request);
+
         return view('portal.nueva-reserva', [
-            'socio' => $this->socio($request),
+            'socio' => $socio,
+            'estado' => EstadoCuentaSocio::de($socio),
             'libros' => Libro::activos()
                 ->whereHas('ejemplares', fn ($q) => $q->disponibles())
                 ->orderBy('titulo')

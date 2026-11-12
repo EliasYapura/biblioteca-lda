@@ -9,13 +9,7 @@
 @endsection
 
 @section('content')
-    @if ($socio->sancionado)
-        <div class="alert alert-danger">
-            <i class="bi bi-exclamation-triangle-fill"></i>
-            <strong>Usted se encuentra sancionado</strong> por una devolución fuera de término.
-            No puede realizar préstamos ni reservas. Comuníquese con la biblioteca.
-        </div>
-    @endif
+    @include('portal.partials.estado-cuenta')
 
     <div class="card mb-4">
         <div class="card-header bg-primary text-white">

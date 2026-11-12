@@ -111,4 +111,120 @@ class PortalSocioTest extends TestCase
             ->assertOk()
             ->assertJsonFragment(['codigo_ejemplar' => 'PORTAL-1']);
     }
+
+    // --- Estado de la cuenta: lo mismo que muestra la aplicación ---------------------
+
+    public function test_sin_sanciones_el_perfil_dice_que_puede_operar(): void
+    {
+        $this->actingAs($this->usuario)->get(route('portal.perfil'))
+            ->assertOk()
+            ->assertSee('Sin sanciones')
+            ->assertSee('Puede pedir prestados y reservar libros con normalidad.');
+    }
+
+    public function test_con_una_sancion_muestra_cuantas_lleva_y_no_el_mensaje_anterior(): void
+    {
+        $this->socio->forceFill(['sancionado' => true, 'sanciones_acumuladas' => 1])->save();
+
+        $this->actingAs($this->usuario)->get(route('portal.perfil'))
+            ->assertSee('Tiene 1 de 3 sanciones')
+            ->assertSee('No puede pedir, reservar ni renovar libros.')
+            // El aviso de la Etapa 1, de cuando la sanción era indefinida.
+            ->assertDontSee('Usted se encuentra sancionado')
+            ->assertDontSee('Sin sanciones');
+    }
+
+    public function test_suspendido_muestra_hasta_cuando_y_no_ofrece_reservar(): void
+    {
+        $hasta = now()->addDays(10);
+        $this->socio->forceFill([
+            'sancionado' => true,
+            'sanciones_acumuladas' => 3,
+            'suspendido_hasta' => $hasta,
+        ])->save();
+
+        $this->actingAs($this->usuario)->get(route('portal.reservas.index'))
+            ->assertSee('Cuenta suspendida')
+            ->assertSee($hasta->format('d/m/Y'))
+            ->assertDontSee(route('portal.reservas.create'));
+    }
+
+    public function test_cumplida_la_suspension_ya_no_figura_sancionado(): void
+    {
+        $this->socio->forceFill([
+            'sancionado' => true,
+            'sanciones_acumuladas' => 3,
+            'suspendido_hasta' => now()->subDay(),
+        ])->save();
+
+        $this->actingAs($this->usuario)->get(route('portal.perfil'))
+            ->assertSee('Sin sanciones')
+            ->assertDontSee('Cuenta suspendida');
+    }
+
+    public function test_un_prestamo_vencido_se_avisa_en_el_panel_y_el_perfil(): void
+    {
+        Prestamo::factory()->vencido()->for($this->socio)->create();
+
+        foreach (['dashboard', 'portal.perfil'] as $ruta) {
+            $this->actingAs($this->usuario)->get(route($ruta))
+                ->assertSee('Tiene 1 préstamo vencido')
+                ->assertSee('al devolverlo se registra una sanción')
+                ->assertDontSee('Sin sanciones');
+        }
+    }
+
+    // --- Cancelación de la propia reserva (RF-09) ------------------------------------
+
+    public function test_el_socio_cancela_su_reserva_y_el_ejemplar_queda_libre(): void
+    {
+        $reserva = Reserva::factory()->for($this->socio)->create();
+
+        $this->actingAs($this->usuario)->get(route('portal.reservas.index'))
+            ->assertSee(route('portal.reservas.cancelar', $reserva));
+
+        $this->actingAs($this->usuario)
+            ->post(route('portal.reservas.cancelar', $reserva))
+            ->assertRedirect(route('portal.reservas.index'))
+            ->assertSessionHas('success');
+
+        $reserva->refresh();
+        $this->assertSame(Reserva::ESTADO_CANCELADA, $reserva->estado);
+        // Sin motivo, queda registrado de dónde vino la cancelación.
+        $this->assertSame('Cancelada por el socio desde el portal web.', $reserva->motivo_cancelacion);
+        $this->assertSame(Ejemplar::ESTADO_DISPONIBLE, $reserva->ejemplar->fresh()->estado);
+    }
+
+    public function test_el_motivo_de_la_cancelacion_es_opcional_pero_se_guarda(): void
+    {
+        $reserva = Reserva::factory()->for($this->socio)->create();
+
+        $this->actingAs($this->usuario)
+            ->post(route('portal.reservas.cancelar', $reserva), ['motivo' => 'Lo conseguí prestado.']);
+
+        $this->assertSame('Lo conseguí prestado.', $reserva->fresh()->motivo_cancelacion);
+    }
+
+    public function test_no_puede_cancelar_la_reserva_de_otro_socio(): void
+    {
+        $ajena = Reserva::factory()->create();
+
+        $this->actingAs($this->usuario)
+            ->post(route('portal.reservas.cancelar', $ajena))
+            ->assertNotFound();
+
+        $this->assertSame(Reserva::ESTADO_PENDIENTE, $ajena->fresh()->estado);
+    }
+
+    public function test_no_puede_cancelar_una_reserva_ya_retirada(): void
+    {
+        $reserva = Reserva::factory()->for($this->socio)->create();
+        $reserva->forceFill(['estado' => Reserva::ESTADO_EJECUTADA])->save();
+
+        $this->actingAs($this->usuario)
+            ->post(route('portal.reservas.cancelar', $reserva))
+            ->assertSessionHasErrors('regla');
+
+        $this->assertSame(Reserva::ESTADO_EJECUTADA, $reserva->fresh()->estado);
+    }
 }

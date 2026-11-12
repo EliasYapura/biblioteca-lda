@@ -169,7 +169,14 @@ y cuándo deben devolverse.
 
 **RF-09 — Cancelación por el socio.** Hoy el socio ve sus reservas canceladas pero no puede
 cancelarlas: la operación es exclusiva de Operador y Administrador. La aplicación lo habilita,
-registrando el motivo, como ya lo hace la cancelación desde el mostrador.
+registrando el motivo, como ya lo hace la cancelación desde el mostrador. El portal web del socio
+ofrece la misma cancelación: es un derecho del socio, no de un canal, y ambos usan el mismo servicio
+del servidor. El motivo es opcional para el socio; si no lo indica, queda registrado desde dónde
+canceló.
+
+> El portal web muestra además el mismo estado de cuenta que la aplicación —sanciones acumuladas,
+> suspensión con su fecha de fin y préstamos vencidos—, calculado en un único lugar del servidor
+> (`App\Support\EstadoCuentaSocio`), para que los dos canales digan lo mismo sobre la misma cuenta.
 
 **RF-10 — Plazo de retiro.** Al revisar el backend se confirmó cómo funcionan las dos fechas de la
 tabla `reservas`: `fecha_inicio` es el día en que el socio se compromete a pasar a retirar el

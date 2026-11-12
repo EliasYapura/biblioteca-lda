@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Libro;
 use App\Models\Prestamo;
 use App\Models\Socio;
+use App\Support\EstadoCuentaSocio;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -15,7 +16,14 @@ class DashboardController extends Controller
         $usuario = $request->user();
 
         if (! $usuario->esPersonal()) {
-            return view('dashboard.socio', ['usuario' => $usuario]);
+            $socio = $usuario->socio;
+
+            return view('dashboard.socio', [
+                'usuario' => $usuario,
+                // El mismo aviso que muestra la aplicación: sanciones, suspensión y
+                // préstamos vencidos. Null si el usuario no tiene ficha de socio.
+                'estado' => $socio ? EstadoCuentaSocio::de($socio) : null,
+            ]);
         }
 
         return view('dashboard.personal', [

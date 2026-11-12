@@ -3,6 +3,10 @@
 @section('title', 'Mis Préstamos')
 
 @section('content')
+    @unless ($estado->puedeOperar)
+        @include('portal.partials.estado-cuenta')
+    @endunless
+
     <div class="card mb-4">
         <div class="card-header bg-primary text-white d-flex justify-content-between">
             <h5 class="mb-0"><i class="bi bi-book-half"></i> Préstamos activos</h5>

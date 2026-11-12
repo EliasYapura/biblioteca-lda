@@ -3,19 +3,17 @@
 @section('title', 'Mis Reservas')
 
 @section('actions')
-    @unless ($socio->sancionado)
+    @if ($estado->puedeOperar)
         <a href="{{ route('portal.reservas.create') }}" class="btn btn-primary">
             <i class="bi bi-calendar-plus"></i> Nueva Reserva
         </a>
-    @endunless
+    @endif
 @endsection
 
 @section('content')
-    @if ($socio->sancionado)
-        <div class="alert alert-danger">
-            <i class="bi bi-exclamation-triangle-fill"></i> No puede realizar reservas porque se encuentra sancionado.
-        </div>
-    @endif
+    @unless ($estado->puedeOperar)
+        @include('portal.partials.estado-cuenta')
+    @endunless
 
     <div class="card mb-4">
         <div class="card-header bg-warning text-dark">
@@ -35,6 +33,7 @@
                                 <th>Fecha Fin</th>
                                 <th>Estado</th>
                                 <th>Días Restantes</th>
+                                <th class="text-end">Acciones</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -56,6 +55,14 @@
                                         @else
                                             <span class="text-danger">No se retiró en fecha</span>
                                         @endif
+                                    </td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-sm btn-outline-danger"
+                                                data-bs-toggle="modal" data-bs-target="#modalCancelarReserva"
+                                                data-action="{{ route('portal.reservas.cancelar', $reserva) }}"
+                                                data-nombre="{{ $reserva->ejemplar->libro->titulo }}">
+                                            <i class="bi bi-x-circle"></i> Cancelar
+                                        </button>
                                     </td>
                                 </tr>
                             @endforeach
@@ -135,4 +142,13 @@
             @endif
         </div>
     </div>
+
+    @include('partials.modal-motivo', [
+        'id' => 'modalCancelarReserva',
+        'titulo' => 'Cancelar reserva',
+        'pregunta' => '¿Desea cancelar su reserva de',
+        'boton' => 'Sí, cancelar la reserva',
+        'cerrar' => 'Volver',
+        'motivoOpcional' => true,
+    ])
 @endsection
