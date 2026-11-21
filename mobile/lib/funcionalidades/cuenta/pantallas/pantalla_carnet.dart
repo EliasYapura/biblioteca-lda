@@ -5,6 +5,7 @@ import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../core/formato/fechas.dart';
+import '../../../core/tema/boton_tema.dart';
 import '../../acceso/estado/sesion_estado.dart';
 
 /// Carnet digital del socio (RF-15, CU-08).
@@ -46,7 +47,7 @@ class PantallaCarnet extends ConsumerWidget {
                       textAlign: TextAlign.center,
                     ),
                   ),
-                  const SizedBox(width: 40),
+                  const BotonTema(),
                 ],
               ),
             ),

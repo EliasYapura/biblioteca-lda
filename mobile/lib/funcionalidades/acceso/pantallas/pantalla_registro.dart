@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../core/router/rutas.dart';
+import '../../../core/tema/boton_tema.dart';
+import '../../../core/widgets/campo_contrasena.dart';
 import '../../../datos/proveedores.dart';
 import '../../../datos/repositorios/excepciones.dart';
 
@@ -127,15 +129,18 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: ShadButton.ghost(
-                      onPressed: _enviando
-                          ? null
-                          : () => context.go(Rutas.ingreso),
-                      leading: const Icon(LucideIcons.arrowLeft, size: 16),
-                      child: const Text('Volver'),
-                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      ShadButton.ghost(
+                        onPressed: _enviando
+                            ? null
+                            : () => context.go(Rutas.ingreso),
+                        leading: const Icon(LucideIcons.arrowLeft, size: 16),
+                        child: const Text('Volver'),
+                      ),
+                      const BotonTema(),
+                    ],
                   ),
                   const SizedBox(height: 8),
                   Text('Crear cuenta', style: tema.textTheme.h2),
@@ -268,20 +273,18 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
               },
             ),
             const SizedBox(height: 16),
-            ShadInputFormField(
+            CampoContrasena(
               id: 'password',
-              label: const Text('Contraseña'),
-              obscureText: true,
+              label: 'Contraseña',
               textInputAction: TextInputAction.next,
               validator: (valor) => valor.length < _minimoPassword
                   ? 'Debe tener al menos $_minimoPassword caracteres.'
                   : null,
             ),
             const SizedBox(height: 16),
-            ShadInputFormField(
+            CampoContrasena(
               id: 'repetir',
-              label: const Text('Repetir contraseña'),
-              obscureText: true,
+              label: 'Repetir contraseña',
               textInputAction: TextInputAction.done,
               validator: (valor) =>
                   valor.isEmpty ? 'Repita la contraseña.' : null,

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:biblioteca_movil/core/notificaciones/avisos_estado.dart';
 import 'package:biblioteca_movil/core/notificaciones/servicio_avisos.dart';
+import 'package:biblioteca_movil/core/tema/boton_tema.dart';
 import 'package:biblioteca_movil/datos/api/almacen_credenciales.dart';
 import 'package:biblioteca_movil/datos/proveedores.dart';
 import 'package:biblioteca_movil/main.dart';
@@ -70,9 +71,9 @@ void main() {
     await asentar(tester);
   }
 
-  Future<void> ingresar(WidgetTester tester) async {
+  Future<void> ingresar(WidgetTester tester, {String usuario = 'lramirez'}) async {
     await pulsar(tester, find.widgetWithText(ShadButton, 'Ingresar'));
-    await tester.enterText(find.byType(EditableText).at(0), 'lramirez');
+    await tester.enterText(find.byType(EditableText).at(0), usuario);
     await tester.enterText(find.byType(EditableText).at(1), ServidorSimulado.clave);
     await pulsar(tester, find.widgetWithText(ShadButton, 'Ingresar'));
   }
@@ -105,6 +106,53 @@ void main() {
       servidor.pedidosA('GET', 'prestamos').first.headers['Authorization'],
       'Bearer ${servidor.tokenVigente}',
     );
+  });
+
+  testWidgets('sin sesión se puede pasar al modo oscuro desde el catálogo y el ingreso', (tester) async {
+    await montar(tester);
+    final botonTema = find.byType(BotonTema);
+
+    expect(botonTema, findsOneWidget);
+    expect(find.descendant(of: botonTema, matching: find.byIcon(LucideIcons.moon)), findsOneWidget);
+
+    await pulsar(tester, botonTema);
+    expect(find.descendant(of: botonTema, matching: find.byIcon(LucideIcons.sun)), findsOneWidget);
+
+    await pulsar(tester, find.widgetWithText(ShadButton, 'Ingresar'));
+    expect(find.byType(BotonTema), findsOneWidget);
+  });
+
+  testWidgets('el ojo muestra y vuelve a ocultar la contraseña al ingresar', (tester) async {
+    await montar(tester);
+    await pulsar(tester, find.widgetWithText(ShadButton, 'Ingresar'));
+    await tester.enterText(find.byType(EditableText).at(1), ServidorSimulado.clave);
+    await tester.pump();
+
+    EditableText campo() => tester.widget<EditableText>(find.byType(EditableText).at(1));
+    expect(campo().obscureText, isTrue);
+
+    await pulsar(tester, find.byIcon(LucideIcons.eye));
+    expect(campo().obscureText, isFalse);
+
+    await pulsar(tester, find.byIcon(LucideIcons.eyeOff));
+    expect(campo().obscureText, isTrue);
+  });
+
+  testWidgets('al cambiar de cuenta no se ven los datos del socio anterior', (tester) async {
+    await montar(tester);
+    await ingresar(tester);
+    expect(find.text('1 de 3'), findsOneWidget);
+
+    await irA(tester, 'Perfil');
+    await pulsar(tester, find.widgetWithText(ShadButton, 'Cerrar sesión'));
+    await ingresar(tester, usuario: ServidorSimulado.otroUsuario);
+
+    expect(find.text('Hola, Julieta'), findsOneWidget);
+    expect(find.text('0 de 3'), findsOneWidget);
+    expect(find.text('Próximo vencimiento'), findsNothing);
+
+    await irA(tester, 'Préstamos');
+    expect(find.text('Estructuras de Datos y Algoritmos'), findsNothing);
   });
 
   testWidgets('el socio reserva un ejemplar y lo ve en sus reservas', (tester) async {

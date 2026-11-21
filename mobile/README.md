@@ -73,7 +73,7 @@ del día en que se ejecuta, para que el escenario siempre tenga sentido.
 flutter test
 ```
 
-Son 221 pruebas, repartidas en dieciséis archivos:
+Son 224 pruebas, repartidas en dieciséis archivos:
 
 | Archivo | Qué cubre |
 |---|---|
@@ -91,7 +91,7 @@ Son 221 pruebas, repartidas en dieciséis archivos:
 | `test/catalogo_api_test.dart` | Los repositorios del catálogo y la circulación sobre la API, contra respuestas con la forma del backend |
 | `test/sesion_api_test.dart` | La sesión sobre la API: token guardado, restaurado y revocado, registro con DNI y correo, y la sesión vencida que se cierra sola con un aviso |
 | `test/prestamo_api_test.dart` | Los repositorios de préstamos, solicitudes y reservas sobre la API: parámetros, fechas y errores |
-| `test/flujo_api_test.dart` | La aplicación completa en modo API contra un servidor simulado: visitante, ingreso, reserva, renovación, sesión revocada, rechazos del servidor y falta de conexión en cada pantalla, al actualizar y al abrir la aplicación |
+| `test/flujo_api_test.dart` | La aplicación completa en modo API contra un servidor simulado: visitante, ingreso, el cambio de cuenta sin datos del socio anterior, el modo oscuro sin sesión, el botón para ver la contraseña, reserva, renovación, sesión revocada, rechazos del servidor y falta de conexión en cada pantalla, al actualizar y al abrir la aplicación |
 | `test/trato_usted_test.dart` | Que ningún texto de la aplicación use el voseo ni el tuteo: el socio se trata de usted, como en el sistema web |
 
 Las pruebas no dependen de un servidor ni de un dispositivo. Las de pantallas usan los datos

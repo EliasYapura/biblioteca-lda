@@ -63,7 +63,8 @@ void main() {
     );
 
     // Se espera a que carguen los préstamos y a que el sincronizador reaccione.
-    await contenedor.read(prestamosActivosProvider.future);
+    final idSocio = contenedor.read(idSocioSesionProvider)!;
+    await contenedor.read(prestamosActivosDelSocioProvider(idSocio).future);
     await Future<void>.delayed(Duration.zero);
   }
 

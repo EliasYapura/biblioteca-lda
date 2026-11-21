@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../datos/repositorios/excepciones.dart';
+import '../tema/boton_tema.dart';
 import 'error_con_reintento.dart';
 
 /// Encabezado y cuerpo comunes a las pantallas de la aplicación.
@@ -76,6 +77,8 @@ class Pagina extends StatelessWidget {
               ],
             ),
           ),
+          // El cambio de modo claro u oscuro está en todas las pantallas.
+          const BotonTema(),
           ...acciones,
         ],
       ),

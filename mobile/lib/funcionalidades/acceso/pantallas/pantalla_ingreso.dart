@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../core/router/rutas.dart';
+import '../../../core/tema/boton_tema.dart';
+import '../../../core/widgets/campo_contrasena.dart';
 import '../../../datos/local/sesion_repositorio_local.dart';
 import '../../../datos/proveedores.dart';
 import '../../../datos/repositorios/excepciones.dart';
@@ -71,6 +73,10 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const Align(
+                    alignment: Alignment.centerRight,
+                    child: BotonTema(),
+                  ),
                   Icon(
                     LucideIcons.library,
                     size: 44,
@@ -130,11 +136,10 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
                               : null,
                         ),
                         const SizedBox(height: 16),
-                        ShadInputFormField(
+                        CampoContrasena(
                           id: 'password',
-                          label: const Text('Contraseña'),
-                          placeholder: const Text('Su contraseña'),
-                          obscureText: true,
+                          label: 'Contraseña',
+                          placeholder: 'Su contraseña',
                           textInputAction: TextInputAction.done,
                           autofillHints: const [AutofillHints.password],
                           validator: (valor) => valor.isEmpty

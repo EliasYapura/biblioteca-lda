@@ -7,6 +7,7 @@ import '../../../core/formato/fechas.dart';
 import '../../../core/reglas/dias_habiles.dart';
 import '../../../core/reglas/reglas_biblioteca.dart';
 import '../../../core/router/rutas.dart';
+import '../../../core/tema/boton_tema.dart';
 import '../../../core/tema/tema_app.dart';
 import '../../../core/widgets/dialogo.dart';
 import '../../../core/widgets/error_con_reintento.dart';
@@ -52,6 +53,7 @@ class PantallaDetalleLibro extends ConsumerWidget {
                 Expanded(
                   child: Text('Detalle del libro', style: tema.textTheme.muted),
                 ),
+                const BotonTema(),
               ],
             ),
           ),

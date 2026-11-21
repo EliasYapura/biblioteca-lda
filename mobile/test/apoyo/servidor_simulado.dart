@@ -14,6 +14,9 @@ class ServidorSimulado {
 
   static const String clave = 'clave-de-prueba';
 
+  /// Segundo socio, sin préstamos ni reservas, para probar el cambio de cuenta.
+  static const String otroUsuario = 'jcabrera';
+
   final pedidos = <http.Request>[];
 
   String? tokenVigente;
@@ -22,6 +25,9 @@ class ServidorSimulado {
   /// Rutas que no responden, como si la red se cortara justo en ese pedido.
   final Set<String> sinRespuestaEn = {};
   bool sancionado = false;
+
+  /// Socio dueño del token vigente: 1 para lramirez, 2 para [otroUsuario].
+  int _socioSesion = 1;
 
   int _tokens = 0;
   int _proximaReserva = 100;
@@ -104,6 +110,7 @@ class ServidorSimulado {
       if (cuerpo['password'] != clave) {
         return _error(401, 'credenciales_invalidas', 'Usuario o contraseña incorrectos, o usuario inactivo.');
       }
+      _socioSesion = cuerpo['nombre_usuario'] == otroUsuario ? 2 : 1;
       tokenVigente = '${++_tokens}|token';
       return _json(201, {
         'data': {'token': tokenVigente, 'tipo': 'Bearer', 'vence_el': _fecha(7), ..._cuenta()},
@@ -149,7 +156,7 @@ class ServidorSimulado {
 
     if (metodo == 'GET' && ruta == 'prestamos') {
       final historial = parametros['estado'] == 'historial';
-      return _pagina(_prestamos.where((p) => (p['estado'] == 'devuelto') == historial).toList());
+      return _pagina(_prestamos.where((p) => p['id_socio'] == _socioSesion && (p['estado'] == 'devuelto') == historial).toList());
     }
     if (metodo == 'POST' && RegExp(r'^prestamos/\d+/solicitudes-renovacion$').hasMatch(ruta)) {
       final id = int.parse(ruta.split('/')[1]);
@@ -164,7 +171,7 @@ class ServidorSimulado {
       final solicitud = {
         'id_solicitud': _proximaSolicitud++,
         'id_prestamo': id,
-        'id_socio': 1,
+        'id_socio': _socioSesion,
         'fecha_solicitud': _fecha(0),
         'estado': 'pendiente',
         'fecha_resolucion': null,
@@ -174,11 +181,11 @@ class ServidorSimulado {
       prestamo['solicitud_renovacion'] = solicitud;
       return _json(201, {'data': solicitud});
     }
-    if (metodo == 'GET' && ruta == 'solicitudes-renovacion') return _pagina(_solicitudes);
+    if (metodo == 'GET' && ruta == 'solicitudes-renovacion') return _pagina(_solicitudes.where((s) => s['id_socio'] == _socioSesion).toList());
 
     if (metodo == 'GET' && ruta == 'reservas') {
       final historial = parametros['estado'] == 'historial';
-      return _pagina(_reservas.where((r) => (r['estado'] != 'pendiente') == historial).toList());
+      return _pagina(_reservas.where((r) => r['id_socio'] == _socioSesion && (r['estado'] != 'pendiente') == historial).toList());
     }
     if (metodo == 'POST' && ruta == 'reservas') {
       final idEjemplar = cuerpo['id_ejemplar'] as int;
@@ -195,7 +202,7 @@ class ServidorSimulado {
       entrada.value.remove(ejemplar);
       final reserva = {
         'id_reserva': _proximaReserva++,
-        'id_socio': 1,
+        'id_socio': _socioSesion,
         'id_ejemplar': idEjemplar,
         'fecha_inicio': cuerpo['fecha_inicio'],
         'fecha_fin': cuerpo['fecha_inicio'],
@@ -232,10 +239,10 @@ class ServidorSimulado {
   Map<String, Object?> _circulacion(int id) {
     final libres = _libres[id]!.length;
     return {
-      'id_libro': id,
-      'total_ejemplares': id == 1 ? 2 : 1,
-      'ejemplares_disponibles': libres,
-      'proxima_devolucion': libres == 0 ? _fecha(4, hora: 18) : null,
+          'id_libro': id,
+          'total_ejemplares': id == 1 ? 2 : 1,
+          'ejemplares_disponibles': libres,
+          'proxima_devolucion': libres == 0 ? _fecha(4, hora: 18) : null,
     };
   }
 
@@ -259,37 +266,41 @@ class ServidorSimulado {
     'fecha_alta': _fecha(id == 1 ? -5 : -90),
   };
 
-  Map<String, Object?> _cuenta() => {
-    'usuario': {
-      'id_usuario': 7,
-      'nombre_usuario': 'lramirez',
-      'rol': 'socio',
-      'id_socio': 1,
-      'fecha_creacion': _fecha(-200),
-    },
-    'socio': {
-      'id_socio': 1,
-      'apellido': 'Ramírez',
-      'nombres': 'Lucía Belén',
-      'dni': '41222333',
-      'domicilio': 'Calle Falsa 123',
-      'localidad': 'Caleta Olivia',
-      'provincia': 'Santa Cruz',
-      'telefono': '297 000 0000',
-      'correo': 'lucia.ramirez@ejemplo.test',
-      'tipo': 'alumno',
-      'carreras_o_materias': 'Ingeniería en Sistemas',
-      'fecha_alta': _fecha(-400),
-      'estado_cuenta': {
-        'sancionado': sancionado,
-        'sanciones_acumuladas': sancionado ? 1 : 0,
-        'sanciones_vigentes': sancionado ? 1 : 0,
-        'sanciones_para_suspender': 3,
-        'suspendido_hasta': null,
-        'dias_de_suspension_restantes': 0,
+  Map<String, Object?> _cuenta() {
+    final esOtro = _socioSesion == 2;
+
+    return {
+      'usuario': {
+        'id_usuario': esOtro ? 8 : 7,
+        'nombre_usuario': esOtro ? otroUsuario : 'lramirez',
+        'rol': 'socio',
+        'id_socio': _socioSesion,
+        'fecha_creacion': _fecha(-200),
       },
-    },
-  };
+      'socio': {
+        'id_socio': _socioSesion,
+        'apellido': esOtro ? 'Cabrera' : 'Ramírez',
+        'nombres': esOtro ? 'Julieta' : 'Lucía Belén',
+        'dni': esOtro ? '42333444' : '41222333',
+        'domicilio': 'Calle Falsa 123',
+        'localidad': 'Caleta Olivia',
+        'provincia': 'Santa Cruz',
+        'telefono': '297 000 0000',
+        'correo': esOtro ? 'julieta.cabrera@ejemplo.test' : 'lucia.ramirez@ejemplo.test',
+        'tipo': 'alumno',
+        'carreras_o_materias': 'Ingeniería en Sistemas',
+        'fecha_alta': _fecha(-400),
+        'estado_cuenta': {
+          'sancionado': sancionado,
+          'sanciones_acumuladas': sancionado ? 1 : 0,
+          'sanciones_vigentes': sancionado ? 1 : 0,
+          'sanciones_para_suspender': 3,
+          'suspendido_hasta': null,
+          'dias_de_suspension_restantes': 0,
+        },
+      },
+    };
+  }
 
   static http.Response _pagina(List<Object> datos) => _json(200, {
     'data': datos,

@@ -8,7 +8,6 @@ import '../../../core/reglas/dias_habiles.dart';
 import '../../../core/reglas/reglas_biblioteca.dart';
 import '../../../core/router/rutas.dart';
 import '../../../core/tema/tema_app.dart';
-import '../../../core/tema/tema_estado.dart';
 import '../../../core/widgets/error_con_reintento.dart';
 import '../../../core/widgets/esqueletos.dart';
 import '../../../core/widgets/pagina.dart';
@@ -23,7 +22,6 @@ class PantallaInicio extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tema = ShadTheme.of(context);
     final socio = ref.watch(sesionProvider)?.socio;
     final resumen = ref.watch(resumenCuentaProvider);
 
@@ -31,15 +29,6 @@ class PantallaInicio extends ConsumerWidget {
       titulo: 'Hola, ${socio?.nombres.split(' ').first ?? ''}',
       subtitulo: socio == null ? null : 'Socio N.º ${socio.idSocio}',
       acciones: [
-        ShadIconButton.ghost(
-          icon: Icon(
-            tema.brightness == Brightness.dark
-                ? LucideIcons.sun
-                : LucideIcons.moon,
-          ),
-          onPressed: () =>
-              ref.read(temaProvider.notifier).alternar(tema.brightness),
-        ),
         ShadIconButton.ghost(
           icon: const Icon(LucideIcons.qrCode),
           onPressed: () => context.push(Rutas.carnet),

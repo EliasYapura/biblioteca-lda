@@ -87,7 +87,7 @@ class _Activos extends ConsumerWidget {
         child: ErrorConReintento(
           titulo: 'No pudimos cargar sus préstamos',
           error: error,
-          onReintentar: () => ref.invalidate(prestamosActivosProvider),
+          onReintentar: () => ref.invalidate(prestamosActivosDelSocioProvider),
         ),
       ),
       _ => const EsqueletoListaOperaciones(),
@@ -119,7 +119,7 @@ class _Historial extends ConsumerWidget {
         child: ErrorConReintento(
           titulo: 'No pudimos cargar el historial',
           error: error,
-          onReintentar: () => ref.invalidate(prestamosHistorialProvider),
+          onReintentar: () => ref.invalidate(prestamosHistorialDelSocioProvider),
         ),
       ),
       _ => const EsqueletoListaOperaciones(),

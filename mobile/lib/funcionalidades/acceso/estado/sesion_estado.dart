@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 
 import '../../../datos/proveedores.dart';
 import '../../../datos/repositorios/excepciones.dart';
@@ -124,6 +125,31 @@ class SesionNotifier extends Notifier<Sesion?> {
 final sesionProvider = NotifierProvider<SesionNotifier, Sesion?>(
   SesionNotifier.new,
 );
+
+/// Número del socio de la sesión activa, o `null` sin sesión.
+///
+/// Sólo cambia cuando cambia la cuenta, no cuando se actualizan sus datos: lo observan
+/// las consultas de datos propios del socio para saber de quién son.
+final idSocioSesionProvider = Provider<int?>(
+  (ref) => ref.watch(sesionProvider.select((sesion) => sesion?.socio.idSocio)),
+);
+
+/// Resultado de una consulta de datos propios del socio de la sesión, como sus
+/// préstamos o sus reservas. Sin sesión, la lista está vacía y no se consulta nada.
+///
+/// [consulta] da la consulta de cada socio. Al ingresar con otra cuenta se observa una
+/// consulta distinta, que arranca cargando: así nunca se muestran, ni por un instante,
+/// los datos del socio anterior. Actualizar la misma cuenta, en cambio, conserva lo ya
+/// cargado mientras llega la respuesta.
+AsyncValue<List<T>> consultaDeLaSesion<T>(
+  Ref ref,
+  ProviderListenable<AsyncValue<List<T>>> Function(int idSocio) consulta,
+) {
+  final idSocio = ref.watch(idSocioSesionProvider);
+  if (idSocio == null) return AsyncData(<T>[]);
+
+  return ref.watch(consulta(idSocio));
+}
 
 /// Mensaje para la pantalla de ingreso cuando la sesión se cerró sola. `null` si no hay
 /// nada que avisar.

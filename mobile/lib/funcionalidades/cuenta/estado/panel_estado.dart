@@ -118,10 +118,10 @@ final resumenCuentaProvider = Provider<AsyncValue<ResumenCuenta>>((ref) {
 /// invalidan juntas en un solo lugar en lugar de que cada pantalla recuerde cuáles.
 extension RefrescoDeCuenta on WidgetRef {
   void refrescarCuenta() {
-    invalidate(prestamosActivosProvider);
-    invalidate(prestamosHistorialProvider);
-    invalidate(reservasPendientesProvider);
-    invalidate(reservasHistorialProvider);
+    invalidate(prestamosActivosDelSocioProvider);
+    invalidate(prestamosHistorialDelSocioProvider);
+    invalidate(reservasPendientesDelSocioProvider);
+    invalidate(reservasHistorialDelSocioProvider);
     invalidate(catalogoProvider);
     invalidate(novedadesProvider);
     invalidate(libroProvider);
@@ -146,12 +146,16 @@ extension RefrescoDeCuenta on WidgetRef {
       }
     }
 
+    final idSocio = read(idSocioSesionProvider);
+
     await Future.wait([
       consultar(read(sesionProvider.notifier).actualizar()),
-      consultar(read(prestamosActivosProvider.future)),
-      consultar(read(prestamosHistorialProvider.future)),
-      consultar(read(reservasPendientesProvider.future)),
-      consultar(read(reservasHistorialProvider.future)),
+      if (idSocio != null) ...[
+        consultar(read(prestamosActivosDelSocioProvider(idSocio).future)),
+        consultar(read(prestamosHistorialDelSocioProvider(idSocio).future)),
+        consultar(read(reservasPendientesDelSocioProvider(idSocio).future)),
+        consultar(read(reservasHistorialDelSocioProvider(idSocio).future)),
+      ],
       consultar(read(novedadesProvider.future)),
     ]);
 

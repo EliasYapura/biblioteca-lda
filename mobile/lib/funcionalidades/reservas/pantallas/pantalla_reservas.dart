@@ -82,7 +82,7 @@ class _Pendientes extends ConsumerWidget {
         child: ErrorConReintento(
           titulo: 'No pudimos cargar sus reservas',
           error: error,
-          onReintentar: () => ref.invalidate(reservasPendientesProvider),
+          onReintentar: () => ref.invalidate(reservasPendientesDelSocioProvider),
         ),
       ),
       _ => const EsqueletoListaOperaciones(),
@@ -114,7 +114,7 @@ class _Historial extends ConsumerWidget {
         child: ErrorConReintento(
           titulo: 'No pudimos cargar el historial',
           error: error,
-          onReintentar: () => ref.invalidate(reservasHistorialProvider),
+          onReintentar: () => ref.invalidate(reservasHistorialDelSocioProvider),
         ),
       ),
       _ => const EsqueletoListaOperaciones(),
