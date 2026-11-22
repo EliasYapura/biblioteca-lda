@@ -546,17 +546,17 @@ personal, todos; el socio, sólo los suyos. Un préstamo ajeno responde `404` pa
 
 | Método | Ruta | Permiso | Descripción | Estado |
 |---|---|---|---|---|
-| GET | `/prestamos` | `prestamos.gestionar` o `cuenta.propia` | Préstamos, con filtros | 🔄 |
-| POST | `/prestamos` | `prestamos.gestionar` | Registra un préstamo en el mostrador | 🔲 |
-| GET | `/prestamos/{id}` | `prestamos.gestionar` o el socio dueño | Un préstamo | 🔄 |
-| POST | `/prestamos/{id}/devolucion` | `prestamos.gestionar` | Registra la devolución | 🔲 |
-| POST | `/prestamos/{id}/renovacion` | `prestamos.gestionar` | Renueva en el mostrador | 🔲 |
+| GET | `/prestamos` | `prestamos.gestionar` o `cuenta.propia` | Préstamos, con filtros | ✅ |
+| POST | `/prestamos` | `prestamos.gestionar` | Registra un préstamo en el mostrador | ✅ |
+| GET | `/prestamos/{id}` | `prestamos.gestionar` o el socio dueño | Un préstamo | ✅ |
+| POST | `/prestamos/{id}/devolucion` | `prestamos.gestionar` | Registra la devolución | ✅ |
+| POST | `/prestamos/{id}/renovacion` | `prestamos.gestionar` | Renueva en el mostrador | ✅ |
 | POST | `/prestamos/{id}/solicitudes-renovacion` | El socio dueño | Pide la renovación | ✅ |
-| GET | `/solicitudes-renovacion` | `solicitudes.resolver` o `cuenta.propia` | Solicitudes, con filtros | 🔄 |
-| POST | `/solicitudes-renovacion/{id}/aprobacion` | `solicitudes.resolver` | Aprueba y renueva | 🔲 |
-| POST | `/solicitudes-renovacion/{id}/rechazo` | `solicitudes.resolver` | Rechaza con motivo | 🔲 |
+| GET | `/solicitudes-renovacion` | `solicitudes.resolver` o `cuenta.propia` | Solicitudes, con filtros | ✅ |
+| POST | `/solicitudes-renovacion/{id}/aprobacion` | `solicitudes.resolver` | Aprueba y renueva | ✅ |
+| POST | `/solicitudes-renovacion/{id}/rechazo` | `solicitudes.resolver` | Rechaza con motivo | ✅ |
 
-### 9.1. `GET /prestamos`
+### 9.1. `GET /prestamos` ✅
 
 | Parámetro | Descripción | Quién |
 |---|---|---|
@@ -570,8 +570,9 @@ personal, todos; el socio, sólo los suyos. Un préstamo ajeno responde `404` pa
 
 Para el socio, `id_socio` y `socio` se ignoran: el listado se filtra siempre por su ficha.
 
-Orden: los activos, del vencimiento más próximo al más lejano; los demás, del retiro más reciente
-al más antiguo. Paginado de `Prestamo`.
+Orden: los activos y los vencidos, del vencimiento más próximo al más lejano; los devueltos, de la
+devolución más reciente a la más antigua; `todos`, del retiro más reciente al más antiguo. Paginado
+de `Prestamo`.
 
 Los informes del personal son consultas a este endpoint: préstamos vencidos (`estado=vencidos`),
 por vencer en una fecha (`vence=…`) e historial con filtros (`estado=todos` con fechas, socio y
@@ -579,7 +580,7 @@ libro). No hacen falta endpoints de informes aparte.
 
 **Cambio para la aplicación.** El valor `historial` de la etapa 2 pasa a llamarse `devueltos`.
 
-### 9.2. `POST /prestamos`
+### 9.2. `POST /prestamos` ✅
 
 `{ "id_socio": 5, "id_ejemplar": 14, "tipo": "normal" }`. `tipo`: `normal` o `sala`. El
 vencimiento lo calcula el servidor: 7 días hábiles hasta las 18:00. Se registra dentro de una
@@ -588,18 +589,18 @@ transacción que bloquea el ejemplar (`lockForUpdate`).
 `201` → `Prestamo` · `409 regla_negocio` con los `motivos` (límite de 3, préstamos vencidos,
 sanción, suspensión, ejemplar no disponible, ejemplar que el socio ya tiene) · `422`
 
-### 9.3. `GET /prestamos/{id}`
+### 9.3. `GET /prestamos/{id}` ✅
 
 `200` → `Prestamo`. `404` si no existe o, para el socio, si es de otro.
 
-### 9.4. `POST /prestamos/{id}/devolucion`
+### 9.4. `POST /prestamos/{id}/devolucion` ✅
 
 `{ "observacion": "…" }` (opcional, máx. 1000). Si se devuelve fuera de término, registra la
 sanción y, al llegar al tope, la suspensión.
 
 `200` → `{ "data": Prestamo, "meta": { "sancion_registrada": true } }` · `409` si ya fue devuelto.
 
-### 9.5. `POST /prestamos/{id}/renovacion`
+### 9.5. `POST /prestamos/{id}/renovacion` ✅
 
 Renovación en el mostrador, sin solicitud. Conserva la regla del sistema original: una sola
 renovación y antes del vencimiento. `200` → `Prestamo` · `409` con el motivo.
@@ -614,13 +615,13 @@ Sin cuerpo. **No renueva**: deja una solicitud pendiente que resuelve el persona
   rechazó una solicitud de ese préstamo: se pide **una sola vez**.
 - `404`
 
-### 9.7. `GET /solicitudes-renovacion`
+### 9.7. `GET /solicitudes-renovacion` ✅
 
-`estado`: `pendiente`, `aprobada`, `rechazada` o `todas` (por defecto). De la más reciente a la
-más antigua. Paginado de `SolicitudRenovacion`. El socio ve sólo las suyas; la bandeja del
+`estado`: `pendiente`, `aprobada`, `rechazada` o `todas` (por defecto). Las pendientes, por orden
+de llegada, como una bandeja; las demás, de la más reciente a la más antigua. Paginado de `SolicitudRenovacion`. El socio ve sólo las suyas; la bandeja del
 personal pide `estado=pendiente`.
 
-### 9.8. Aprobación y rechazo
+### 9.8. Aprobación y rechazo ✅
 
 - `POST /solicitudes-renovacion/{id}/aprobacion` → `{ "motivo": "…" }` (opcional). Vuelve a
   verificar las reglas, porque mientras tanto el socio pudo quedar sancionado, y ejecuta la
@@ -638,13 +639,13 @@ Igual que los préstamos: un solo recurso para el personal y el socio.
 
 | Método | Ruta | Permiso | Descripción | Estado |
 |---|---|---|---|---|
-| GET | `/reservas` | `reservas.gestionar` o `cuenta.propia` | Reservas, con filtros | 🔄 |
-| POST | `/reservas` | `reservas.gestionar` o `cuenta.propia` | Registra una reserva | 🔄 |
-| GET | `/reservas/{id}` | `reservas.gestionar` o el socio dueño | Una reserva | 🔄 |
-| POST | `/reservas/{id}/cancelacion` | `reservas.gestionar` o el socio dueño | Cancela una reserva pendiente | 🔄 |
-| POST | `/reservas/{id}/ejecucion` | `reservas.gestionar` | Registra el retiro: la reserva pasa a préstamo | 🔲 |
+| GET | `/reservas` | `reservas.gestionar` o `cuenta.propia` | Reservas, con filtros | ✅ |
+| POST | `/reservas` | `reservas.gestionar` o `cuenta.propia` | Registra una reserva | ✅ |
+| GET | `/reservas/{id}` | `reservas.gestionar` o el socio dueño | Una reserva | ✅ |
+| POST | `/reservas/{id}/cancelacion` | `reservas.gestionar` o el socio dueño | Cancela una reserva pendiente | ✅ |
+| POST | `/reservas/{id}/ejecucion` | `reservas.gestionar` | Registra el retiro: la reserva pasa a préstamo | ✅ |
 
-### 10.1. `GET /reservas`
+### 10.1. `GET /reservas` ✅
 
 | Parámetro | Descripción | Quién |
 |---|---|---|
@@ -657,7 +658,7 @@ El informe de reservas del día es `estado=pendientes&retiro={hoy}`.
 
 **Cambio para la aplicación.** El valor `historial` de la etapa 2 pasa a llamarse `finalizadas`.
 
-### 10.2. `POST /reservas`
+### 10.2. `POST /reservas` ✅
 
 El mismo endpoint para los dos roles; los campos dependen de quién reserva.
 
@@ -677,16 +678,16 @@ préstamos vencidos, sanciones ni suspensión.
 Un segundo envío de la misma reserva no crea otra: la regla de un ejemplar por libro lo rechaza.
 Los clientes, además, bloquean el botón mientras el pedido está en curso.
 
-### 10.3. `GET /reservas/{id}`
+### 10.3. `GET /reservas/{id}` ✅
 
 `200` → `Reserva`. `404` si no existe o, para el socio, si es de otra persona.
 
-### 10.4. `POST /reservas/{id}/cancelacion`
+### 10.4. `POST /reservas/{id}/cancelacion` ✅
 
 `{ "motivo": "…" }`: obligatorio para el personal (máx. 1000), opcional para el socio (máx. 500).
 El ejemplar vuelve a quedar disponible. `200` → `Reserva` · `409` si ya no está pendiente.
 
-### 10.5. `POST /reservas/{id}/ejecucion`
+### 10.5. `POST /reservas/{id}/ejecucion` ✅
 
 Sin cuerpo. El socio retira el libro: la reserva pasa a `ejecutada` y se crea el préstamo. Si el
 socio tiene préstamos vencidos en ese momento, la reserva se cancela y se informa el motivo.
@@ -757,7 +758,7 @@ para el personal), `activo` (bool) y `fecha_creacion`. Nunca incluye el hash de 
 | `estado_cuenta.dias_de_suspension_restantes` | int | |
 | `estado_cuenta.resumen` | objeto | `nivel`, `titulo`, `detalle` y `puede_operar`: el mismo aviso que muestran la aplicación y el portal |
 
-### SocioResumen 🔲
+### SocioResumen ✅
 
 `id_socio`, `apellido`, `nombres` y `dni`: el socio dentro de un préstamo, una reserva o una
 solicitud.
@@ -784,7 +785,7 @@ El libro y el ejemplar dentro de un préstamo o una reserva. LibroResumen: `id_l
 `autor`, `isbn`, `edicion`, `editorial`, `disciplina` y `fecha_alta`. EjemplarResumen:
 `id_ejemplar`, `id_libro`, `codigo_ejemplar` y `estado`.
 
-### Prestamo 🔄
+### Prestamo ✅
 
 `id_prestamo`, `id_socio`, `id_ejemplar`, `id_reserva`, `tipo` (`normal` | `sala`),
 `fecha_retiro`, `fecha_vencimiento`, `fecha_devolucion`, `observacion_devolucion`, `renovado`,
@@ -792,13 +793,13 @@ El libro y el ejemplar dentro de un préstamo o una reserva. LibroResumen: `id_l
 `ejemplar` (EjemplarResumen), `socio` (SocioResumen, nuevo) y `solicitud_renovacion` (la última,
 o null).
 
-### SolicitudRenovacion 🔄
+### SolicitudRenovacion ✅
 
 `id_solicitud`, `id_prestamo`, `id_socio`, `fecha_solicitud`, `estado` (`pendiente` | `aprobada`
 | `rechazada`), `fecha_resolucion`, `motivo_resolucion` y, nuevo, `prestamo`: el préstamo con su
 libro y su socio, que la bandeja del personal necesita para resolver. No informa quién la resolvió.
 
-### Reserva 🔄
+### Reserva ✅
 
 `id_reserva`, `id_socio`, `id_ejemplar`, `fecha_inicio` y `fecha_fin` (`AAAA-MM-DD`), `estado`
 (`pendiente` | `ejecutada` | `cancelada`), `vencida`, `fecha_retiro`, `fecha_cancelacion`,

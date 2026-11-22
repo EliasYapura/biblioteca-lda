@@ -86,7 +86,7 @@ void main() {
 
       await repo.historial();
 
-      expect(pedidos.single.url.queryParameters['estado'], 'historial');
+      expect(pedidos.single.url.queryParameters['estado'], 'devueltos');
     });
 
     test('lee la solicitud rechazada con el motivo de la biblioteca', () async {
@@ -213,7 +213,7 @@ void main() {
 
       final historial = await repo.historial();
 
-      expect(pedidos.single.url.queryParameters['estado'], 'historial');
+      expect(pedidos.single.url.queryParameters['estado'], 'finalizadas');
       expect(historial.single.reserva.estado, EstadoReserva.ejecutada);
     });
   });

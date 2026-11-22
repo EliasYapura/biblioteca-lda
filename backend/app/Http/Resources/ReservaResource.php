@@ -32,6 +32,7 @@ class ReservaResource extends JsonResource
             'fecha_creacion' => $this->fecha_creacion?->toIso8601String(),
             'libro' => new LibroResumenResource($this->ejemplar->libro),
             'ejemplar' => new EjemplarResumenResource($this->ejemplar),
+            'socio' => $this->whenLoaded('socio', fn () => new SocioResumenResource($this->socio)),
         ];
     }
 }

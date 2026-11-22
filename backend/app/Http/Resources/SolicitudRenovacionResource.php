@@ -23,6 +23,19 @@ class SolicitudRenovacionResource extends JsonResource
             'estado' => $this->estado,
             'fecha_resolucion' => $this->fecha_resolucion?->toIso8601String(),
             'motivo_resolucion' => $this->motivo_resolucion,
+            // Lo que la bandeja del personal necesita para resolver: de qué libro y de quién
+            // es el préstamo, y cuándo vence. Sólo si se cargó, para no repetir la solicitud
+            // dentro del préstamo que ya la incluye.
+            'prestamo' => $this->whenLoaded('prestamo', fn () => [
+                'id_prestamo' => $this->prestamo->id_prestamo,
+                'fecha_retiro' => $this->prestamo->fecha_retiro?->toIso8601String(),
+                'fecha_vencimiento' => $this->prestamo->fecha_vencimiento?->toIso8601String(),
+                'renovado' => (bool) $this->prestamo->renovado,
+                'estado' => $this->prestamo->estado,
+                'vencido' => $this->prestamo->estaVencido(),
+                'libro' => new LibroResumenResource($this->prestamo->ejemplar->libro),
+                'socio' => new SocioResumenResource($this->prestamo->socio),
+            ]),
         ];
     }
 }

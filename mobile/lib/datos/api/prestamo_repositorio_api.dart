@@ -25,7 +25,7 @@ class PrestamoRepositorioApi implements PrestamoRepositorio {
   Future<List<PrestamoDetallado>> activos() => _listar('activos');
 
   @override
-  Future<List<PrestamoDetallado>> historial() => _listar('historial');
+  Future<List<PrestamoDetallado>> historial() => _listar('devueltos');
 
   Future<List<PrestamoDetallado>> _listar(String estado) async {
     final json = await _api.get(
@@ -63,8 +63,9 @@ class ReservaRepositorioApi implements ReservaRepositorio {
   @override
   Future<List<ReservaDetallada>> pendientes() => _listar('pendientes');
 
+  /// Retiradas y canceladas (docs/api-contrato.md, 10.1).
   @override
-  Future<List<ReservaDetallada>> historial() => _listar('historial');
+  Future<List<ReservaDetallada>> historial() => _listar('finalizadas');
 
   Future<List<ReservaDetallada>> _listar(String estado) async {
     final json = await _api.get(

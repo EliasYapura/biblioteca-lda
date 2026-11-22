@@ -21,7 +21,7 @@ class LevantarSancionRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'motivo.required' => 'Debe indicar el motivo por el que se levanta la sanción.',
+            'motivo.required' => 'El motivo por el que se levanta la sanción es obligatorio.',
             'motivo.min' => 'El motivo debe tener al menos 5 caracteres.',
             'motivo.max' => 'El motivo no puede superar los 1000 caracteres.',
         ];

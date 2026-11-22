@@ -52,7 +52,7 @@ class StoreLibroRequest extends FormRequest
             'disciplina.in' => 'La disciplina seleccionada no es válida.',
             'cantidad_ejemplares.required' => 'La cantidad de ejemplares es obligatoria.',
             'cantidad_ejemplares.integer' => 'La cantidad de ejemplares debe ser un número entero.',
-            'cantidad_ejemplares.min' => 'Debe ingresar al menos 1 ejemplar.',
+            'cantidad_ejemplares.min' => 'La cantidad mínima es 1 ejemplar.',
             'cantidad_ejemplares.max' => 'No se pueden ingresar más de 999 ejemplares a la vez.',
         ];
     }

@@ -50,7 +50,10 @@ class ErroresApi
             $e instanceof AccessDeniedHttpException => self::respuesta(403, 'prohibido',
                 'La cuenta no tiene permiso para realizar esta operación.'),
 
-            $e instanceof NotFoundHttpException => self::respuesta(404, 'no_encontrado',
+            // También el 404 de una política (denyAsNotFound): un recurso ajeno se responde
+            // exactamente igual que uno inexistente.
+            $e instanceof NotFoundHttpException,
+            $e instanceof HttpExceptionInterface && $e->getStatusCode() === 404 => self::respuesta(404, 'no_encontrado',
                 'El recurso solicitado no existe.'),
 
             $e instanceof MethodNotAllowedHttpException => self::respuesta(405, 'metodo_no_permitido',

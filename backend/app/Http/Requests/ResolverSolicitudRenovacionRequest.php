@@ -19,7 +19,7 @@ class ResolverSolicitudRenovacionRequest extends FormRequest
 
     public function rules(): array
     {
-        $obligatorio = $this->routeIs('solicitudes.rechazar');
+        $obligatorio = $this->routeIs('solicitudes.rechazar', 'api.solicitudes.rechazar');
 
         return [
             'motivo' => [
@@ -34,7 +34,7 @@ class ResolverSolicitudRenovacionRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'motivo.required' => 'Debe indicar el motivo del rechazo: el socio lo va a ver.',
+            'motivo.required' => 'El motivo del rechazo es obligatorio: el socio lo va a ver.',
             'motivo.min' => 'El motivo debe tener al menos 5 caracteres.',
             'motivo.max' => 'El motivo no puede superar los 1000 caracteres.',
         ];

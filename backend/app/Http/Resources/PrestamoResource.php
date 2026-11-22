@@ -35,6 +35,7 @@ class PrestamoResource extends JsonResource
             'dias_retraso' => $this->diasRetraso(),
             'libro' => new LibroResumenResource($this->ejemplar->libro),
             'ejemplar' => new EjemplarResumenResource($this->ejemplar),
+            'socio' => $this->whenLoaded('socio', fn () => new SocioResumenResource($this->socio)),
             'solicitud_renovacion' => $this->ultimaSolicitud
                 ? new SolicitudRenovacionResource($this->ultimaSolicitud)
                 : null,

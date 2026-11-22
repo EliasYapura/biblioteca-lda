@@ -2,13 +2,14 @@
 
 namespace App\Http\Requests\Api;
 
+use App\Support\Permiso;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * POST /api/v1/reservas/{reserva}/cancelacion — el socio cancela su reserva (RF-09).
+ * POST /api/v1/reservas/{reserva}/cancelacion (docs/api-contrato.md, 10.4).
  *
- * El motivo es opcional para el socio: el personal lo exige al cancelar desde el
- * mostrador, pero al socio no se le pide que justifique cambiar de idea.
+ * El personal tiene que dejar el motivo, igual que en el mostrador. Para el socio es
+ * opcional: si no lo indica, queda registrado que la canceló él.
  */
 class CancelarReservaApiRequest extends FormRequest
 {
@@ -21,15 +22,18 @@ class CancelarReservaApiRequest extends FormRequest
 
     public function rules(): array
     {
-        return [
-            'motivo' => ['nullable', 'string', 'max:500'],
-        ];
+        return $this->esDelPersonal()
+            ? ['motivo' => ['required', 'string', 'max:1000']]
+            : ['motivo' => ['nullable', 'string', 'max:500']];
     }
 
     public function messages(): array
     {
         return [
-            'motivo.max' => 'El motivo no puede superar los 500 caracteres.',
+            'motivo.required' => 'El motivo de la cancelación es obligatorio.',
+            'motivo.max' => $this->esDelPersonal()
+                ? 'El motivo no puede superar los 1000 caracteres.'
+                : 'El motivo no puede superar los 500 caracteres.',
         ];
     }
 
@@ -38,5 +42,10 @@ class CancelarReservaApiRequest extends FormRequest
         $motivo = trim((string) $this->validated('motivo'));
 
         return $motivo === '' ? self::MOTIVO_POR_DEFECTO : $motivo;
+    }
+
+    private function esDelPersonal(): bool
+    {
+        return $this->user()->tienePermiso(Permiso::RESERVAS_GESTIONAR);
     }
 }

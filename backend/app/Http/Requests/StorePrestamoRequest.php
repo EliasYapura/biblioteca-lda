@@ -30,9 +30,9 @@ class StorePrestamoRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'id_socio.required' => 'Debe seleccionar un socio.',
+            'id_socio.required' => 'El socio es obligatorio.',
             'id_socio.exists' => 'El socio seleccionado no existe.',
-            'id_ejemplar.required' => 'Debe seleccionar un ejemplar.',
+            'id_ejemplar.required' => 'El ejemplar es obligatorio.',
             'id_ejemplar.exists' => 'El ejemplar seleccionado no existe.',
             'tipo.required' => 'El tipo de préstamo es obligatorio.',
             'tipo.in' => 'El tipo de préstamo debe ser normal o en sala.',

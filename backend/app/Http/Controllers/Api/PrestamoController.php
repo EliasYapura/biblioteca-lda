@@ -4,49 +4,107 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\ListadoPrestamosRequest;
+use App\Http\Requests\DevolverPrestamoRequest;
+use App\Http\Requests\StorePrestamoRequest;
 use App\Http\Resources\PrestamoResource;
 use App\Http\Resources\SolicitudRenovacionResource;
 use App\Models\Prestamo;
-use App\Models\Socio;
+use App\Services\PrestamoService;
 use App\Services\SolicitudRenovacionService;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 /**
- * Préstamos del socio autenticado (RF-11, RF-12).
+ * Préstamos, compartidos por el personal y el socio (docs/api-contrato.md, sección 9).
  *
- * Cada consulta parte de `$socio->prestamos()`, nunca de la tabla completa: un
- * identificador ajeno no se encuentra y responde 404, igual que uno inexistente, sin
- * confirmar que existe.
+ * Quién puede qué lo decide PrestamoPolicy, en el middleware de cada ruta: el personal
+ * gestiona cualquier préstamo; el socio consulta los suyos y pide su renovación, y un
+ * préstamo ajeno le responde 404. Las reglas de negocio están en PrestamoService, el
+ * mismo que usa el mostrador.
  */
 class PrestamoController extends Controller
 {
+    private const RELACIONES = ['ejemplar.libro', 'ultimaSolicitud', 'socio'];
+
+    public function __construct(private PrestamoService $prestamos) {}
+
     /**
-     * GET /api/v1/prestamos?estado=activos|historial
+     * GET /api/v1/prestamos
      */
     public function index(ListadoPrestamosRequest $request): AnonymousResourceCollection
     {
-        $consulta = $this->prestamosDe($request);
+        $filtros = $request->filtros();
 
-        $consulta = $request->estado() === ListadoPrestamosRequest::HISTORIAL
-            ? $consulta->where('estado', Prestamo::ESTADO_DEVUELTO)
-                ->orderByDesc('fecha_devolucion')->orderByDesc('id_prestamo')
-            // Activos, vencidos incluidos: del que vence antes al que vence después.
-            : $consulta->activos()->orderBy('fecha_vencimiento')->orderBy('id_prestamo');
+        $consulta = Prestamo::query()
+            ->visiblesPara($request->user())
+            ->with(self::RELACIONES)
+            ->when($filtros['vence'] ?? null, fn (Builder $q, $dia) => $q->whereDate('fecha_vencimiento', $dia))
+            ->when($filtros['retiro_desde'] ?? null, fn (Builder $q, $dia) => $q->whereDate('fecha_retiro', '>=', $dia))
+            ->when($filtros['retiro_hasta'] ?? null, fn (Builder $q, $dia) => $q->whereDate('fecha_retiro', '<=', $dia))
+            ->when($filtros['id_socio'] ?? null, fn (Builder $q, $id) => $q->where('id_socio', $id))
+            ->when($filtros['socio'] ?? null, fn (Builder $q, $texto) => $q->whereHas('socio', fn ($s) => $s->buscar($texto)))
+            ->when($filtros['libro'] ?? null, fn (Builder $q, $texto) => $q->whereHas('ejemplar.libro', fn ($l) => $l->buscar($texto)));
+
+        $consulta = match ($request->estado()) {
+            // Sin devolver, vencidos incluidos: del que vence antes al que vence después.
+            ListadoPrestamosRequest::ACTIVOS => $consulta->activos()->orderBy('fecha_vencimiento'),
+            ListadoPrestamosRequest::VENCIDOS => $consulta->vencidos()->orderBy('fecha_vencimiento'),
+            ListadoPrestamosRequest::DEVUELTOS => $consulta->where('estado', Prestamo::ESTADO_DEVUELTO)
+                ->orderByDesc('fecha_devolucion'),
+            default => $consulta->orderByDesc('fecha_retiro'),
+        };
 
         return PrestamoResource::collection(
-            $consulta->paginate($request->porPagina())->withQueryString()
+            $consulta->orderBy('id_prestamo')->paginate($request->porPagina())->withQueryString()
         );
+    }
+
+    /**
+     * POST /api/v1/prestamos — registro en el mostrador.
+     */
+    public function store(StorePrestamoRequest $request): JsonResponse
+    {
+        $datos = $request->validated();
+        $prestamo = $this->prestamos->registrar($datos['id_socio'], $datos['id_ejemplar'], $datos['tipo']);
+
+        return self::creado($prestamo);
     }
 
     /**
      * GET /api/v1/prestamos/{prestamo}
      */
-    public function show(Request $request, int $prestamo): PrestamoResource
+    public function show(Prestamo $prestamo): PrestamoResource
     {
-        return new PrestamoResource($this->prestamosDe($request)->findOrFail($prestamo));
+        return new PrestamoResource($prestamo->load(self::RELACIONES));
+    }
+
+    /**
+     * POST /api/v1/prestamos/{prestamo}/devolucion
+     *
+     * Si se devuelve fuera de término, PrestamoService registra la sanción; la respuesta
+     * lo informa para que la administración lo avise.
+     */
+    public function devolucion(DevolverPrestamoRequest $request, Prestamo $prestamo): JsonResponse
+    {
+        $sancionRegistrada = $this->prestamos->devolver(
+            $prestamo,
+            $request->validated('observacion'),
+            $request->user()->id_usuario,
+        );
+
+        return (new PrestamoResource($prestamo->fresh(self::RELACIONES)))
+            ->additional(['meta' => ['sancion_registrada' => $sancionRegistrada]])
+            ->response();
+    }
+
+    /**
+     * POST /api/v1/prestamos/{prestamo}/renovacion — renovación en el mostrador, sin
+     * solicitud.
+     */
+    public function renovacion(Prestamo $prestamo): PrestamoResource
+    {
+        return new PrestamoResource($this->prestamos->renovar($prestamo)->fresh(self::RELACIONES));
     }
 
     /**
@@ -54,21 +112,22 @@ class PrestamoController extends Controller
      *
      * No renueva: deja la solicitud pendiente hasta que la resuelve el personal.
      */
-    public function solicitarRenovacion(
-        Request $request,
-        int $prestamo,
-        SolicitudRenovacionService $solicitudes,
-    ): JsonResponse {
-        $solicitud = $solicitudes->solicitar($this->prestamosDe($request)->findOrFail($prestamo));
+    public function solicitarRenovacion(Prestamo $prestamo, SolicitudRenovacionService $solicitudes): JsonResponse
+    {
+        $solicitud = $solicitudes->solicitar($prestamo);
 
         return (new SolicitudRenovacionResource($solicitud->fresh()))->response()->setStatusCode(201);
     }
 
     /**
-     * @return HasMany<Prestamo, Socio>
+     * 201 con el préstamo y su dirección. También lo usa el retiro de una reserva, que
+     * crea un préstamo.
      */
-    private function prestamosDe(Request $request): HasMany
+    public static function creado(Prestamo $prestamo): JsonResponse
     {
-        return $request->user()->socio->prestamos()->with(['ejemplar.libro', 'ultimaSolicitud']);
+        return (new PrestamoResource($prestamo->fresh(self::RELACIONES)))
+            ->response()
+            ->setStatusCode(201)
+            ->header('Location', route('api.prestamos.show', $prestamo));
     }
 }

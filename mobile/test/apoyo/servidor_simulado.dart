@@ -161,7 +161,7 @@ class ServidorSimulado {
     }
 
     if (metodo == 'GET' && ruta == 'prestamos') {
-      final historial = parametros['estado'] == 'historial';
+      final historial = parametros['estado'] == 'devueltos';
       return _pagina(_prestamos.where((p) => p['id_socio'] == _socioSesion && (p['estado'] == 'devuelto') == historial).toList());
     }
     if (metodo == 'POST' && RegExp(r'^prestamos/\d+/solicitudes-renovacion$').hasMatch(ruta)) {
@@ -190,7 +190,7 @@ class ServidorSimulado {
     if (metodo == 'GET' && ruta == 'solicitudes-renovacion') return _pagina(_solicitudes.where((s) => s['id_socio'] == _socioSesion).toList());
 
     if (metodo == 'GET' && ruta == 'reservas') {
-      final historial = parametros['estado'] == 'historial';
+      final historial = parametros['estado'] == 'finalizadas';
       return _pagina(_reservas.where((r) => r['id_socio'] == _socioSesion && (r['estado'] != 'pendiente') == historial).toList());
     }
     if (metodo == 'POST' && ruta == 'reservas') {

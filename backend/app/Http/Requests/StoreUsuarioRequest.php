@@ -49,7 +49,7 @@ class StoreUsuarioRequest extends FormRequest
             'password.confirmed' => 'Las contraseñas no coinciden.',
             'rol.required' => 'El rol es obligatorio.',
             'rol.in' => 'El rol seleccionado no es válido.',
-            'id_socio.required_if' => 'Debe seleccionar el socio vinculado para un usuario con rol socio.',
+            'id_socio.required_if' => 'Un usuario con rol socio necesita un socio vinculado.',
             'id_socio.exists' => 'El socio seleccionado no existe o está dado de baja.',
             'id_socio.unique' => 'El socio seleccionado ya tiene un usuario asignado.',
         ];

@@ -8,6 +8,9 @@ use App\Http\Controllers\Api\RegistroController;
 use App\Http\Controllers\Api\ReservaController;
 use App\Http\Controllers\Api\SesionController;
 use App\Http\Controllers\Api\SolicitudRenovacionController;
+use App\Models\Prestamo;
+use App\Models\Reserva;
+use App\Models\SolicitudRenovacion;
 use App\Support\Permiso;
 use Illuminate\Support\Facades\Route;
 
@@ -61,33 +64,47 @@ Route::middleware('auth:sanctum')->group(function () {
             ->whereNumber('libro')->name('api.circulacion.show');
         Route::get('catalogo/circulacion', [CirculacionController::class, 'index'])->name('api.circulacion.index');
     });
-});
 
-// ====================================
-// PROTEGIDOS — cuenta propia del socio
-// ====================================
-// Préstamos, reservas y solicitudes pasan a ser recursos compartidos con el personal en
-// el hito siguiente; por ahora responden sólo al socio, sobre sus propios datos.
-Route::middleware(['auth:sanctum', 'can:'.Permiso::CUENTA_PROPIA])->group(function () {
-    Route::get('cuenta', [CuentaController::class, 'show'])->name('api.cuenta.show');
+    Route::get('cuenta', [CuentaController::class, 'show'])
+        ->middleware('can:'.Permiso::CUENTA_PROPIA)->name('api.cuenta.show');
 
-    // Préstamos y solicitudes de renovación del socio.
+    // ------------------------------------
+    // Recursos compartidos por el personal y el socio
+    // ------------------------------------
+    // Cada ruta pide la política del recurso (PrestamoPolicy, ReservaPolicy,
+    // SolicitudRenovacionPolicy): el personal accede a todo; el socio, a lo suyo. Un
+    // recurso ajeno le responde 404 al socio, como si no existiera.
+
     Route::prefix('prestamos')->name('api.prestamos.')->controller(PrestamoController::class)
         ->group(function () {
-            Route::get('/', 'index')->name('index');
-            Route::get('{prestamo}', 'show')->whereNumber('prestamo')->name('show');
-            Route::post('{prestamo}/solicitudes-renovacion', 'solicitarRenovacion')
-                ->whereNumber('prestamo')->name('solicitar-renovacion');
+            Route::get('/', 'index')->can('viewAny', Prestamo::class)->name('index');
+            Route::post('/', 'store')->can('gestionar', Prestamo::class)->name('store');
+            Route::get('{prestamo}', 'show')->whereNumber('prestamo')->can('view', 'prestamo')->name('show');
+            Route::post('{prestamo}/devolucion', 'devolucion')->whereNumber('prestamo')
+                ->can('gestionar', Prestamo::class)->name('devolucion');
+            Route::post('{prestamo}/renovacion', 'renovacion')->whereNumber('prestamo')
+                ->can('gestionar', Prestamo::class)->name('renovacion');
+            Route::post('{prestamo}/solicitudes-renovacion', 'solicitarRenovacion')->whereNumber('prestamo')
+                ->can('solicitarRenovacion', 'prestamo')->name('solicitar-renovacion');
         });
-    Route::get('solicitudes-renovacion', [SolicitudRenovacionController::class, 'index'])
-        ->name('api.solicitudes.index');
 
-    // Reservas del socio.
+    Route::prefix('solicitudes-renovacion')->name('api.solicitudes.')->controller(SolicitudRenovacionController::class)
+        ->group(function () {
+            Route::get('/', 'index')->can('viewAny', SolicitudRenovacion::class)->name('index');
+            Route::post('{solicitud}/aprobacion', 'aprobacion')->whereNumber('solicitud')
+                ->can('resolver', SolicitudRenovacion::class)->name('aprobar');
+            Route::post('{solicitud}/rechazo', 'rechazo')->whereNumber('solicitud')
+                ->can('resolver', SolicitudRenovacion::class)->name('rechazar');
+        });
+
     Route::prefix('reservas')->name('api.reservas.')->controller(ReservaController::class)
         ->group(function () {
-            Route::get('/', 'index')->name('index');
-            Route::post('/', 'store')->name('store');
-            Route::get('{reserva}', 'show')->whereNumber('reserva')->name('show');
-            Route::post('{reserva}/cancelacion', 'cancelar')->whereNumber('reserva')->name('cancelar');
+            Route::get('/', 'index')->can('viewAny', Reserva::class)->name('index');
+            Route::post('/', 'store')->can('create', Reserva::class)->name('store');
+            Route::get('{reserva}', 'show')->whereNumber('reserva')->can('view', 'reserva')->name('show');
+            Route::post('{reserva}/cancelacion', 'cancelacion')->whereNumber('reserva')
+                ->can('cancelar', 'reserva')->name('cancelar');
+            Route::post('{reserva}/ejecucion', 'ejecucion')->whereNumber('reserva')
+                ->can('ejecutar', Reserva::class)->name('ejecutar');
         });
 });

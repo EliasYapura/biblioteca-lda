@@ -69,14 +69,14 @@ class PrestamoApiTest extends TestCase
         $devuelto = $this->prestamo(['estado' => Prestamo::ESTADO_DEVUELTO, 'fecha_devolucion' => now()]);
         Prestamo::factory()->create(['estado' => Prestamo::ESTADO_DEVUELTO, 'fecha_devolucion' => now()]);
 
-        $this->api()->getJson('/api/v1/prestamos?estado=historial')
+        $this->api()->getJson('/api/v1/prestamos?estado=devueltos')
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id_prestamo', $devuelto->id_prestamo);
     }
 
     public function test_un_estado_desconocido_es_un_error_de_validacion(): void
     {
-        $this->api()->getJson('/api/v1/prestamos?estado=todos')
+        $this->api()->getJson('/api/v1/prestamos?estado=historial')
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['estado'], 'errores');
     }

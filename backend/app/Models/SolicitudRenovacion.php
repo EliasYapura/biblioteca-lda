@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Permiso;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -58,6 +59,18 @@ class SolicitudRenovacion extends Model
     // ====================================
     // CONSULTAS
     // ====================================
+
+    /**
+     * Los solicitudes que puede ver el usuario: todos para el personal; para el socio, sólo
+     * los suyos. El filtro lo pone el servidor, así que el socio no puede ampliarlo con un
+     * parámetro del pedido.
+     */
+    public function scopeVisiblesPara(Builder $query, Usuario $usuario): Builder
+    {
+        return $usuario->tienePermiso(Permiso::SOLICITUDES_RESOLVER)
+            ? $query
+            : $query->where('id_socio', $usuario->id_socio);
+    }
 
     public function scopePendientes(Builder $query): Builder
     {

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\DiasHabiles;
+use App\Support\Permiso;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -96,6 +97,18 @@ class Prestamo extends Model
     // ====================================
     // SCOPES
     // ====================================
+
+    /**
+     * Los préstamos que puede ver el usuario: todos para el personal; para el socio, sólo
+     * los suyos. El filtro lo pone el servidor, así que el socio no puede ampliarlo con un
+     * parámetro del pedido.
+     */
+    public function scopeVisiblesPara(Builder $query, Usuario $usuario): Builder
+    {
+        return $usuario->tienePermiso(Permiso::PRESTAMOS_GESTIONAR)
+            ? $query
+            : $query->where('id_socio', $usuario->id_socio);
+    }
 
     public function scopeActivos(Builder $query): Builder
     {

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Permiso;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -65,6 +66,18 @@ class Reserva extends Model
     // ====================================
     // SCOPES
     // ====================================
+
+    /**
+     * Los reservas que puede ver el usuario: todos para el personal; para el socio, sólo
+     * los suyos. El filtro lo pone el servidor, así que el socio no puede ampliarlo con un
+     * parámetro del pedido.
+     */
+    public function scopeVisiblesPara(Builder $query, Usuario $usuario): Builder
+    {
+        return $usuario->tienePermiso(Permiso::RESERVAS_GESTIONAR)
+            ? $query
+            : $query->where('id_socio', $usuario->id_socio);
+    }
 
     public function scopePendientes(Builder $query): Builder
     {

@@ -21,7 +21,7 @@ class CancelarReservaRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'motivo.required' => 'Debe especificar un motivo de cancelación.',
+            'motivo.required' => 'El motivo de la cancelación es obligatorio.',
             'motivo.max' => 'El motivo no puede superar los 1000 caracteres.',
         ];
     }

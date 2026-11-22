@@ -53,11 +53,18 @@ class ReservaApiTest extends TestCase
         $retiro = $this->diaDeRetiro();
         $esperada = DiasHabiles::calcularFechaVencimiento(Carbon::parse($retiro))->toDateString();
 
-        // Una fecha de fin enviada por el cliente se ignora.
+        $ejemplar = $this->ejemplarDisponible();
+
+        // El socio no puede mandar la fecha de fin: la calcula el servidor.
         $this->api()->postJson('/api/v1/reservas', [
-            'id_ejemplar' => $this->ejemplarDisponible()->id_ejemplar,
+            'id_ejemplar' => $ejemplar->id_ejemplar,
             'fecha_inicio' => $retiro,
             'fecha_fin' => '2099-01-01',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['fecha_fin'], 'errores');
+
+        $this->api()->postJson('/api/v1/reservas', [
+            'id_ejemplar' => $ejemplar->id_ejemplar,
+            'fecha_inicio' => $retiro,
         ])->assertCreated()->assertJsonPath('data.fecha_fin', $esperada);
     }
 
@@ -119,7 +126,7 @@ class ReservaApiTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id_reserva', $pendiente->id_reserva);
 
-        $this->api()->getJson('/api/v1/reservas?estado=historial')
+        $this->api()->getJson('/api/v1/reservas?estado=finalizadas')
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id_reserva', $cancelada->id_reserva);
     }

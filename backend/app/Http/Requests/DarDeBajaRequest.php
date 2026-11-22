@@ -25,7 +25,7 @@ class DarDeBajaRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'motivo.required' => 'Debe indicar el motivo de la baja.',
+            'motivo.required' => 'El motivo de la baja es obligatorio.',
             'motivo.max' => 'El motivo no puede superar los 1000 caracteres.',
         ];
     }
