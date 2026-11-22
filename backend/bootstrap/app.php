@@ -21,6 +21,12 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(fn () => route('dashboard'));
+
+        // PUENTE TRANSITORIO (AuthController::puente): se autentica con el token en el
+        // encabezado Authorization, no con una cookie, así que no hay pedido falsificable
+        // desde otro sitio. Con el token CSRF, una página de ingreso vieja (volver atrás
+        // después de salir, o abierta más tiempo que la sesión) fallaba con 419.
+        $middleware->validateCsrfTokens(except: ['login/puente']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Errores esperables, que se le informan al usuario: no van al log.

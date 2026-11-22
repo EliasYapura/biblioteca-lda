@@ -9,6 +9,7 @@ export default defineConfig({
                 'resources/js/app.js',
                 'resources/js/circulacion.js',
                 'resources/js/paginas/ingreso.js',
+                'resources/js/paginas/inicio.js',
                 'resources/js/paginas/marco.js',
             ],
             refresh: true,

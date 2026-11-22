@@ -771,7 +771,7 @@ usuarios (11.1) agrega `socio` (SocioResumen o null), para mostrar a quién pert
 | `estado_cuenta.sanciones_para_suspender` | int | Tope que dispara la suspensión (3) |
 | `estado_cuenta.suspendido_hasta` | datetime \| null | Sólo si la suspensión está vigente |
 | `estado_cuenta.dias_de_suspension_restantes` | int | |
-| `estado_cuenta.resumen` | objeto | `nivel` (`danger`, `warning` o `success`), `titulo`, `detalle` y `puede_operar`: el mismo aviso que muestran la aplicación y el portal. No viene en el listado de socios: costaría una consulta por socio |
+| `estado_cuenta.resumen` | objeto | `nivel` (`danger`, `warning` o `success`), `icono` (de Bootstrap Icons, sin `bi-`), `titulo`, `detalle` y `puede_operar`: el mismo aviso que muestran la aplicación y el portal. No viene en el listado de socios: costaría una consulta por socio |
 | `historial_sanciones` | lista | Sólo en la ficha que pide el personal (`GET /socios/{id}` y las respuestas de 8.3 y 8.6): `fecha`, `accion` (`aplicada`, `levantada`, `suspension_aplicada`, `suspension_cumplida`), `motivo` y `usuario` |
 
 ### SocioResumen ✅

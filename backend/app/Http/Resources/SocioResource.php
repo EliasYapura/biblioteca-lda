@@ -75,6 +75,8 @@ class SocioResource extends JsonResource
 
         return [
             'nivel' => $estado->nivel,
+            // Ícono de Bootstrap Icons, sin el prefijo "bi-": lo usa el portal web.
+            'icono' => $estado->icono,
             'titulo' => $estado->titulo,
             'detalle' => $estado->detalle,
             'puede_operar' => $estado->puedeOperar,

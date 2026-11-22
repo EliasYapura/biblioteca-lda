@@ -166,12 +166,27 @@ class PortalSocioTest extends TestCase
     {
         Prestamo::factory()->vencido()->for($this->socio)->create();
 
-        foreach (['dashboard', 'portal.perfil'] as $ruta) {
-            $this->actingAs($this->usuario)->get(route($ruta))
-                ->assertSee('1 préstamo vencido')
-                ->assertSee('al devolverlo se registra una sanción')
-                ->assertDontSee('Sin sanciones');
-        }
+        $this->actingAs($this->usuario)->get(route('portal.perfil'))
+            ->assertSee('1 préstamo vencido')
+            ->assertSee('al devolverlo se registra una sanción')
+            ->assertDontSee('Sin sanciones');
+
+        // El panel lo muestra con el resumen de GET /cuenta (resources/js/paginas/inicio.js).
+        $this->withToken($this->usuario->createToken('web: Firefox')->plainTextToken)
+            ->getJson('/api/v1/cuenta')
+            ->assertJsonPath('data.socio.estado_cuenta.resumen.nivel', 'danger')
+            ->assertJsonPath('data.socio.estado_cuenta.resumen.icono', 'clock-history')
+            ->assertJsonPath('data.socio.estado_cuenta.resumen.titulo', '1 préstamo vencido');
+    }
+
+    public function test_el_inicio_no_trae_datos_de_la_cuenta(): void
+    {
+        Prestamo::factory()->vencido()->for($this->socio)->create();
+
+        $this->actingAs($this->usuario)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('id="panel-socio"', false)
+            ->assertDontSee('préstamo vencido');
     }
 
     // --- Cancelación de la propia reserva (RF-09) ------------------------------------

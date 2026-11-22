@@ -27,8 +27,15 @@ formulario?.addEventListener('submit', (evento) => {
                 dispositivo: nombreDelNavegador(),
             }, { conSesion: false });
 
+            // La sesión se guarda recién cuando el puente funcionó: si no, la pestaña
+            // quedaría con un token y sin la sesión web que todavía usan algunas páginas.
+            try {
+                await abrirSesionWeb(data.token);
+            } catch (error) {
+                revocar(data.token);
+                throw error;
+            }
             guardarSesion(data);
-            await abrirSesionWeb(data.token);
             window.location.assign('/');
         } catch (error) {
             formulario.password.value = '';
@@ -36,6 +43,16 @@ formulario?.addEventListener('submit', (evento) => {
         }
     });
 });
+
+/**
+ * Revoca un token que no llegó a guardarse, para que no quede abierto en la base.
+ */
+function revocar(token) {
+    fetch('/api/v1/sesiones/actual', {
+        method: 'DELETE',
+        headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+    }).catch(() => {});
+}
 
 /**
  * Identifica el token en la base, p. ej. "Firefox en Windows". No hace falta precisión:
