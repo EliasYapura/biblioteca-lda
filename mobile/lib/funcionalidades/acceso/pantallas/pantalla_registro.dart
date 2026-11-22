@@ -94,7 +94,7 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
       ShadToaster.of(context).show(
         const ShadToast(
           title: Text('Cuenta creada'),
-          description: Text('Ya puede ingresar con su usuario y contraseña.'),
+          description: Text('Ya es posible ingresar con el usuario y la contraseña elegidos.'),
         ),
       );
       context.go(Rutas.ingreso);
@@ -147,8 +147,8 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
                   const SizedBox(height: 4),
                   Text(
                     enPasoCuenta
-                        ? 'Paso 2 de 2: elija su usuario y contraseña.'
-                        : 'Paso 1 de 2: verifiquemos que ya sea socio.',
+                        ? 'Paso 2 de 2: elegir usuario y contraseña.'
+                        : 'Paso 1 de 2: verificar los datos de socio.',
                     style: tema.textTheme.muted,
                   ),
                   const SizedBox(height: 24),
@@ -190,7 +190,7 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
               maxLength: 8,
               validator: (valor) {
                 final dni = valor.trim();
-                if (dni.isEmpty) return 'Ingrese su DNI.';
+                if (dni.isEmpty) return 'El DNI es obligatorio.';
                 // Igual que el alta de socios del sistema web.
                 if (!RegExp(r'^\d{8}$').hasMatch(dni)) {
                   return 'El DNI debe tener 8 dígitos, sin puntos.';
@@ -203,14 +203,14 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
             ShadInputFormField(
               id: 'correo',
               label: const Text('Correo electrónico'),
-              placeholder: const Text('El que registró en la biblioteca'),
+              placeholder: const Text('El registrado en la biblioteca'),
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.done,
               autofillHints: const [AutofillHints.email],
               validator: (valor) {
                 final correo = valor.trim();
                 if (correo.isEmpty) {
-                  return 'Ingrese el correo que registró en la biblioteca.';
+                  return 'El correo electrónico es obligatorio.';
                 }
                 if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(correo)) {
                   return 'El correo electrónico no es válido.';
@@ -224,9 +224,9 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
       ),
       const SizedBox(height: 8),
       Text(
-        'Pedimos los dos datos para confirmar que la cuenta es suya. Si todavía '
-        'no es socio, o no recuerda qué correo dejó, acérquese a la biblioteca '
-        'con su DNI.',
+        'Se piden los dos datos para confirmar que la cuenta es del socio. Para '
+        'hacerse socio, o si no se recuerda el correo registrado, hay que '
+        'acercarse a la biblioteca con el DNI.',
         style: ShadTheme.of(context).textTheme.muted,
       ),
       const SizedBox(height: 20),
@@ -253,11 +253,11 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
             ShadInputFormField(
               id: 'usuario',
               label: const Text('Usuario'),
-              placeholder: const Text('Con el que va a ingresar'),
+              placeholder: const Text('Con el que se va a ingresar'),
               textInputAction: TextInputAction.next,
               validator: (valor) {
                 final usuario = valor.trim();
-                if (usuario.isEmpty) return 'Elija un nombre de usuario.';
+                if (usuario.isEmpty) return 'El nombre de usuario es obligatorio.';
                 if (usuario.length < 4) {
                   return 'Debe tener al menos 4 caracteres.';
                 }
@@ -266,7 +266,7 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
                 }
                 // Mismas reglas que el servidor.
                 if (!RegExp(r'^[a-z0-9._-]+$').hasMatch(usuario)) {
-                  return 'Use sólo minúsculas, números, punto, guion o guion bajo.';
+                  return 'Sólo se admiten minúsculas, números, punto, guion o guion bajo.';
                 }
 
                 return null;
@@ -287,7 +287,7 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
               label: 'Repetir contraseña',
               textInputAction: TextInputAction.done,
               validator: (valor) =>
-                  valor.isEmpty ? 'Repita la contraseña.' : null,
+                  valor.isEmpty ? 'Falta repetir la contraseña.' : null,
             ),
           ],
         ),

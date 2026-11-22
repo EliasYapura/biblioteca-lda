@@ -38,7 +38,7 @@ class PantallaInicio extends ConsumerWidget {
       child: switch (resumen) {
         AsyncData(:final value) => _Contenido(resumen: value),
         AsyncError(:final error) => ErrorConReintento(
-          titulo: 'No pudimos cargar su cuenta',
+          titulo: 'No se pudo cargar la cuenta',
           error: error,
           onReintentar: ref.refrescarCuenta,
         ),
@@ -65,11 +65,11 @@ class _Contenido extends StatelessWidget {
           _Aviso(
             icono: LucideIcons.ban,
             color: colores.problema,
-            titulo: 'Su cuenta está suspendida',
+            titulo: 'Cuenta suspendida',
             detalle:
-                'Acumuló ${ReglasBiblioteca.sancionesParaSuspender} '
+                'Se acumularon ${ReglasBiblioteca.sancionesParaSuspender} '
                 'sanciones. Hasta el '
-                '${Fechas.corta(resumen.suspendidoHasta!)} no puede pedir, '
+                '${Fechas.corta(resumen.suspendidoHasta!)} no es posible pedir, '
                 'reservar ni renovar.',
           )
         else if (resumen.sancionado)
@@ -77,10 +77,10 @@ class _Contenido extends StatelessWidget {
             icono: LucideIcons.triangleAlert,
             color: colores.atencion,
             titulo:
-                'Tiene ${resumen.sancionesAcumuladas} de '
+                '${resumen.sancionesAcumuladas} de '
                 '${ReglasBiblioteca.sancionesParaSuspender} sanciones',
             detalle:
-                'No puede pedir, reservar ni renovar libros. Al llegar a '
+                'No es posible pedir, reservar ni renovar libros. Al llegar a '
                 '${ReglasBiblioteca.sancionesParaSuspender} la cuenta queda '
                 'suspendida por un tiempo.',
           ),
@@ -90,7 +90,7 @@ class _Contenido extends StatelessWidget {
             color: colores.atencion,
             titulo: 'Renovación en trámite',
             detalle:
-                'Pidió renovar ${item.libro.titulo}. La biblioteca todavía '
+                'Se pidió renovar ${item.libro.titulo}. La biblioteca todavía '
                 'no resolvió el pedido.',
           ),
         if (resumen.tieneVencidos)
@@ -104,9 +104,9 @@ class _Contenido extends StatelessWidget {
             // La sanción se registra al devolver, así que ya no se puede evitar: lo
             // que sí depende del socio es volver a operar cuanto antes.
             detalle: resumen.vencidos.length == 1
-                ? 'Mientras no lo devuelva no puede pedir, reservar ni renovar. '
+                ? 'Hasta devolverlo no es posible pedir, reservar ni renovar. '
                       'Al devolverlo se registra una sanción.'
-                : 'Mientras no los devuelva no puede pedir, reservar ni renovar. '
+                : 'Hasta devolverlos no es posible pedir, reservar ni renovar. '
                       'Al devolverlos se registra una sanción.',
           ),
         for (final atrasada in resumen.retirosAtrasados)
@@ -179,7 +179,7 @@ class _TarjetaCupo extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text('Libros en su poder', style: tema.textTheme.large),
+                child: Text('Libros en préstamo', style: tema.textTheme.large),
               ),
               Text(
                 '${resumen.cupoUsado} de ${resumen.cupoTotal}',
@@ -210,8 +210,8 @@ class _TarjetaCupo extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             resumen.cupoLleno
-                ? 'Alcanzó el límite. Devuelva un libro para pedir otro.'
-                : 'Puede pedir ${resumen.cupoTotal - resumen.cupoUsado} libro'
+                ? 'Se alcanzó el límite. Para pedir otro, hay que devolver uno.'
+                : 'Queda lugar para ${resumen.cupoTotal - resumen.cupoUsado} libro'
                       '${resumen.cupoTotal - resumen.cupoUsado == 1 ? '' : 's'} más.',
             style: tema.textTheme.muted,
           ),
@@ -302,7 +302,7 @@ class _TarjetaReservasPendientes extends StatelessWidget {
                 return Text(
                   dias < 0
                       ? 'La fecha de retiro pasó ${Fechas.relativo(dias)}'
-                      : 'Retírelo ${Fechas.relativo(dias)}, el '
+                      : 'Retirar ${Fechas.relativo(dias)}, el '
                             '${Fechas.corta(item.reserva.fechaInicio)}',
                   style: tema.textTheme.small.copyWith(color: color),
                 );

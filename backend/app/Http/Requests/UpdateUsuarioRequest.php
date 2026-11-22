@@ -48,7 +48,7 @@ class UpdateUsuarioRequest extends FormRequest
             'nombre_usuario.max' => 'El nombre de usuario no puede superar los 50 caracteres.',
             'nombre_usuario.regex' => 'El nombre de usuario solo puede contener letras, números, puntos, guiones y guiones bajos.',
             'nombre_usuario.unique' => 'Ese nombre de usuario ya existe.',
-            'rol.required' => 'Seleccione un rol.',
+            'rol.required' => 'El rol es obligatorio.',
             'rol.in' => 'El rol seleccionado no es válido.',
             'id_socio.required_if' => 'Debe seleccionar el socio vinculado para un usuario con rol socio.',
             'id_socio.exists' => 'El socio seleccionado no existe.',

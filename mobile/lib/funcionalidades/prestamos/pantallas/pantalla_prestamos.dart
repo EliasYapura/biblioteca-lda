@@ -60,8 +60,8 @@ class _Activos extends ConsumerWidget {
     return switch (activos) {
       AsyncValue(:final value?) when value.isEmpty => const EstadoVacio(
         icono: LucideIcons.bookOpen,
-        titulo: 'No tiene libros prestados',
-        detalle: 'Cuando retire un libro de la biblioteca, lo va a ver acá.',
+        titulo: 'Sin libros prestados',
+        detalle: 'Los libros retirados de la biblioteca aparecen acá.',
       ),
       AsyncValue(:final value?) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -85,7 +85,7 @@ class _Activos extends ConsumerWidget {
       AsyncError(:final error) => Padding(
         padding: const EdgeInsets.only(top: 12),
         child: ErrorConReintento(
-          titulo: 'No pudimos cargar sus préstamos',
+          titulo: 'No se pudieron cargar los préstamos',
           error: error,
           onReintentar: () => ref.invalidate(prestamosActivosDelSocioProvider),
         ),
@@ -105,7 +105,7 @@ class _Historial extends ConsumerWidget {
     return switch (historial) {
       AsyncValue(:final value?) when value.isEmpty => const EstadoVacio(
         icono: LucideIcons.book,
-        titulo: 'Todavía no devolvió ningún libro',
+        titulo: 'Todavía no hay libros devueltos',
       ),
       AsyncValue(:final value?) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -117,7 +117,7 @@ class _Historial extends ConsumerWidget {
       AsyncError(:final error) => Padding(
         padding: const EdgeInsets.only(top: 12),
         child: ErrorConReintento(
-          titulo: 'No pudimos cargar el historial',
+          titulo: 'No se pudo cargar el historial',
           error: error,
           onReintentar: () => ref.invalidate(prestamosHistorialDelSocioProvider),
         ),

@@ -17,8 +17,8 @@
                 <div class="alert alert-info">
                     <strong>Condiciones:</strong>
                     <ul class="mb-0">
-                        <li>Solo puede reservar un ejemplar por libro.</li>
-                        <li>No puede superar 3 libros entre préstamos activos y reservas a retirar.</li>
+                        <li>Solo se puede reservar un ejemplar por libro.</li>
+                        <li>No se pueden superar 3 libros entre préstamos activos y reservas a retirar.</li>
                         <li>La reserva dura 7 días hábiles desde la fecha de retiro.</li>
                         <li>Debe retirar el libro en la fecha de inicio seleccionada.</li>
                     </ul>
@@ -33,7 +33,7 @@
                                 <label for="id_libro" class="form-label">Libro *</label>
                                 <select id="id_libro" class="form-select" required
                                     data-url="{{ route('portal.reservas.ejemplares', '__LIBRO__') }}">
-                                    <option value="">Seleccione un libro...</option>
+                                    <option value="">Seleccionar un libro...</option>
                                     @foreach ($libros as $libro)
                                         <option value="{{ $libro->id_libro }}">{{ $libro->titulo }} — {{ $libro->autor }}</option>
                                     @endforeach
@@ -44,7 +44,7 @@
                                 <label for="id_ejemplar" class="form-label">Ejemplar *</label>
                                 <select id="id_ejemplar" name="id_ejemplar" required disabled
                                     class="form-select @error('id_ejemplar') is-invalid @enderror">
-                                    <option value="">Primero seleccione un libro</option>
+                                    <option value="">Primero, seleccionar un libro</option>
                                 </select>
                                 @error('id_ejemplar') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
@@ -88,14 +88,14 @@
             if (!libro) return;
 
             libro.addEventListener('change', async function () {
-                ejemplar.replaceChildren(new Option(libro.value ? 'Cargando...' : 'Primero seleccione un libro', ''));
+                ejemplar.replaceChildren(new Option(libro.value ? 'Cargando...' : 'Primero, seleccionar un libro', ''));
                 ejemplar.disabled = true;
                 if (!libro.value) return;
 
                 const respuesta = await fetch(libro.dataset.url.replace('__LIBRO__', libro.value), { headers: { Accept: 'application/json' } });
                 const ejemplares = respuesta.ok ? await respuesta.json() : [];
 
-                ejemplar.replaceChildren(new Option(ejemplares.length ? 'Seleccione un ejemplar...' : 'No hay ejemplares disponibles', ''));
+                ejemplar.replaceChildren(new Option(ejemplares.length ? 'Seleccionar un ejemplar...' : 'No hay ejemplares disponibles', ''));
                 ejemplares.forEach((e) => ejemplar.add(new Option(e.codigo_ejemplar, e.id_ejemplar)));
                 ejemplar.disabled = ejemplares.length === 0;
             });

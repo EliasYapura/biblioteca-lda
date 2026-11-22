@@ -73,7 +73,7 @@ class UsuarioController extends Controller
         $datos = $request->validated();
 
         if ($usuario->is($request->user()) && $datos['rol'] !== Usuario::ROL_ADMINISTRADOR) {
-            return back()->withInput()->with('error', 'No puede quitarse a sí mismo el rol de administrador.');
+            return back()->withInput()->with('error', 'Un administrador no puede quitarse a sí mismo ese rol.');
         }
 
         $seVinculaAOtroSocio = $usuario->esSocio()
@@ -112,7 +112,7 @@ class UsuarioController extends Controller
     public function darDeBaja(Request $request, Usuario $usuario): RedirectResponse
     {
         if ($usuario->is($request->user())) {
-            return back()->with('error', 'No puede dar de baja su propio usuario.');
+            return back()->with('error', 'No es posible dar de baja el usuario con el que se ingresó.');
         }
 
         $usuario->forceFill(['activo' => false])->save();

@@ -21,7 +21,7 @@
         </div>
         <div class="card-body">
             @if ($pendientes->isEmpty())
-                <p class="text-muted mb-0">No tiene reservas pendientes.</p>
+                <p class="text-muted mb-0">Sin reservas pendientes.</p>
             @else
                 <div class="table-responsive">
                     <table class="table align-middle">
@@ -146,7 +146,7 @@
     @include('partials.modal-motivo', [
         'id' => 'modalCancelarReserva',
         'titulo' => 'Cancelar reserva',
-        'pregunta' => '¿Desea cancelar su reserva de',
+        'pregunta' => '¿Cancelar la reserva de',
         'boton' => 'Sí, cancelar la reserva',
         'cerrar' => 'Volver',
         'motivoOpcional' => true,

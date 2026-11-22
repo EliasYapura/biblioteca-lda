@@ -30,7 +30,7 @@
     <div class="col-md-12">
         <label for="id_socio" class="form-label">Socio Vinculado *</label>
         <select id="id_socio" name="id_socio" class="form-select @error('id_socio') is-invalid @enderror">
-            <option value="">Seleccione un socio...</option>
+            <option value="">Seleccionar un socio...</option>
             @foreach ($socios as $socio)
                 <option value="{{ $socio->id_socio }}" @selected((string) old('id_socio', $usuario->id_socio) === (string) $socio->id_socio)>
                     {{ $socio->nombre_completo }} - DNI {{ $socio->dni }}

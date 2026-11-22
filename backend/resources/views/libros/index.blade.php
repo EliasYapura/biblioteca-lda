@@ -114,7 +114,7 @@
     @include('partials.modal-motivo', [
         'id' => 'modalBaja',
         'titulo' => 'Confirmar Baja de Libro',
-        'pregunta' => '¿Está seguro que desea dar de baja el libro',
+        'pregunta' => '¿Dar de baja el libro',
         'boton' => 'Confirmar Baja',
         'metodo' => 'DELETE',
     ])

@@ -48,13 +48,13 @@ class ReglasBiblioteca {
       else if (socio.sancionado)
         'El socio está sancionado y no puede realizar préstamos.',
       if (activos.length >= maximoPrestamosActivos)
-        'Ya tiene $maximoPrestamosActivos libros prestados (límite máximo).',
+        'El socio ya tiene $maximoPrestamosActivos libros prestados (límite máximo).',
       if (activos.any((p) => p.estaVencido(momento)))
-        'Tiene préstamos vencidos sin devolver.',
+        'El socio tiene préstamos vencidos sin devolver.',
       if (!ejemplar.estaDisponible)
         'El ejemplar no está disponible (prestado o reservado).',
       if (activos.any((p) => p.idEjemplar == ejemplar.idEjemplar))
-        'Ya tiene este ejemplar prestado.',
+        'El socio ya tiene este ejemplar prestado.',
     ];
   }
 
@@ -84,14 +84,14 @@ class ReglasBiblioteca {
       else if (socio.sancionado)
         'El socio está sancionado y no puede realizar reservas.',
       if (activos.any((p) => p.estaVencido(momento)))
-        'Tiene préstamos vencidos sin devolver.',
+        'El socio tiene préstamos vencidos sin devolver.',
       if (!ejemplar.estaDisponible)
         'El ejemplar no está disponible en este momento.',
       if (librosAlRetirar > maximoPrestamosActivos)
-        'Al retirar la reserva superaría el límite de '
+        'Al retirar la reserva se superaría el límite de '
             '$maximoPrestamosActivos libros.',
       if (pendientes.any((r) => r.libro.idLibro == idLibro))
-        'Ya tiene una reserva pendiente de este libro.',
+        'El socio ya tiene una reserva pendiente de este libro.',
     ];
   }
 
@@ -122,10 +122,10 @@ class ReglasBiblioteca {
       return _mensajeSuspension(socio);
     }
     if (socio.sancionado) {
-      return 'Está sancionado y no puede renovar préstamos.';
+      return 'El socio está sancionado y no puede renovar préstamos.';
     }
     if (otrosVencidos) {
-      return 'Tiene otros préstamos vencidos sin devolver.';
+      return 'El socio tiene otros préstamos vencidos sin devolver.';
     }
 
     return null;
@@ -144,7 +144,7 @@ class ReglasBiblioteca {
     DateTime? momento,
   }) {
     if (item.tieneSolicitudPendiente) {
-      return 'Ya pidió la renovación de este préstamo. La biblioteca la está '
+      return 'La renovación de este préstamo ya está pedida y la biblioteca la está '
           'revisando.';
     }
 
@@ -160,7 +160,7 @@ class ReglasBiblioteca {
     // personal todavía puede renovarlo desde el mostrador si algo cambia.
     if (item.solicitud?.fueRechazada ?? false) {
       return 'La biblioteca ya rechazó la renovación de este préstamo. Se pide una '
-          'sola vez: si necesita más tiempo, consulte en la biblioteca.';
+          'sola vez: para más tiempo, hay que consultar en la biblioteca.';
     }
 
     return null;
@@ -175,7 +175,7 @@ class ReglasBiblioteca {
 
   /// Texto único para la suspensión, con su fecha de fin.
   static String _mensajeSuspension(Socio socio) =>
-      'Su cuenta está suspendida hasta el '
+      'La cuenta está suspendida hasta el '
       '${Fechas.corta(socio.suspendidoHasta!)}.';
 
   /// Motivo por el que la reserva no se puede cancelar, o `null` si sí se puede.

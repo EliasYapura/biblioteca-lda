@@ -28,9 +28,9 @@ class VerificarRegistroRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'dni.required' => 'Ingrese su DNI.',
+            'dni.required' => 'El DNI es obligatorio.',
             'dni.regex' => 'El DNI debe tener 8 dígitos, sin puntos.',
-            'correo.required' => 'Ingrese el correo electrónico que registró en la biblioteca.',
+            'correo.required' => 'El correo electrónico es obligatorio.',
             'correo.email' => 'El correo electrónico no es válido.',
             'correo.max' => 'El correo electrónico no puede superar los 100 caracteres.',
         ];

@@ -47,7 +47,7 @@ class StoreUsuarioRequest extends FormRequest
             'password.required' => 'La contraseña es obligatoria.',
             'password.min' => 'La contraseña debe tener al menos 6 caracteres.',
             'password.confirmed' => 'Las contraseñas no coinciden.',
-            'rol.required' => 'Seleccione un rol.',
+            'rol.required' => 'El rol es obligatorio.',
             'rol.in' => 'El rol seleccionado no es válido.',
             'id_socio.required_if' => 'Debe seleccionar el socio vinculado para un usuario con rol socio.',
             'id_socio.exists' => 'El socio seleccionado no existe o está dado de baja.',

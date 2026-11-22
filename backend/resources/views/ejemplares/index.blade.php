@@ -174,7 +174,7 @@
     @include('partials.modal-motivo', [
         'id' => 'modalBaja',
         'titulo' => 'Confirmar Baja de Ejemplar',
-        'pregunta' => '¿Está seguro que desea dar de baja el ejemplar',
+        'pregunta' => '¿Dar de baja el ejemplar',
         'boton' => 'Confirmar Baja',
         'metodo' => 'DELETE',
     ])

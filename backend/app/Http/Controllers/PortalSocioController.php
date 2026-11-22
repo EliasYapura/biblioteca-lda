@@ -58,7 +58,7 @@ class PortalSocioController extends Controller
         // Una contraseña nueva cierra las sesiones de la aplicación abiertas con la anterior.
         $request->user()->cerrarSesionesDeLaApp();
 
-        return redirect()->route('portal.perfil')->with('success', 'Su contraseña fue actualizada correctamente.');
+        return redirect()->route('portal.perfil')->with('success', 'La contraseña fue actualizada correctamente.');
     }
 
     public function prestamos(Request $request, SolicitudRenovacionService $solicitudes): View
@@ -168,7 +168,7 @@ class PortalSocioController extends Controller
         );
 
         return redirect()->route('portal.reservas.index')
-            ->with('success', 'Reserva registrada. Recuerde retirar el libro en la fecha de inicio seleccionada.');
+            ->with('success', 'Reserva registrada. El libro se retira en la fecha de inicio seleccionada.');
     }
 
     public function ejemplaresDisponibles(Libro $libro): JsonResponse

@@ -5,7 +5,7 @@
 @section('actions')
     @if ($reserva->estaPendiente())
         <form method="POST" action="{{ route('reservas.ejecutar', $reserva) }}"
-            onsubmit="return confirm('¿Confirma que el socio retira el libro? La reserva se convertirá en préstamo.');">
+            onsubmit="return confirm('¿Registrar que el socio retira el libro? La reserva se convertirá en préstamo.');">
             @csrf
             <button type="submit" class="btn btn-success"><i class="bi bi-box-arrow-right"></i> Retirar libro</button>
         </form>
@@ -86,7 +86,7 @@
         @include('partials.modal-motivo', [
             'id' => 'modalCancelar',
             'titulo' => 'Cancelar Reserva',
-            'pregunta' => '¿Está seguro que desea cancelar la reserva de',
+            'pregunta' => '¿Cancelar la reserva de',
             'nombre' => $reserva->socio->nombre_completo,
             'boton' => 'Confirmar Cancelación',
             'action' => route('reservas.cancelar', $reserva),

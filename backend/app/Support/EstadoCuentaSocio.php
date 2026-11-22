@@ -38,8 +38,8 @@ final class EstadoCuentaSocio
                 'danger',
                 'slash-circle',
                 'Cuenta suspendida',
-                "Acumuló {$maximo} sanciones. Hasta el {$socio->suspendido_hasta->format('d/m/Y')} "
-                    ."no puede pedir, reservar ni renovar. Faltan {$dias} día(s).",
+                "Se acumularon {$maximo} sanciones. Hasta el {$socio->suspendido_hasta->format('d/m/Y')} "
+                    ."no es posible pedir, reservar ni renovar. Faltan {$dias} día(s).",
                 false,
             );
         }
@@ -49,13 +49,13 @@ final class EstadoCuentaSocio
         if ($socio->sancionado && ! $socio->suspensionCumplida()) {
             $avisoVencidos = $vencidos === 0
                 ? ''
-                : ' Además, tiene '.self::prestamosVencidos($vencidos).' sin devolver.';
+                : ' Además, hay '.self::prestamosVencidos($vencidos).' sin devolver.';
 
             return new self(
                 'warning',
                 'exclamation-triangle-fill',
-                "Tiene {$socio->sancionesVigentes()} de {$maximo} sanciones",
-                "No puede pedir, reservar ni renovar libros. Al llegar a {$maximo} la cuenta "
+                "{$socio->sancionesVigentes()} de {$maximo} sanciones",
+                "No es posible pedir, reservar ni renovar libros. Al llegar a {$maximo} la cuenta "
                     .'queda suspendida por un tiempo.'.$avisoVencidos,
                 false,
             );
@@ -68,8 +68,8 @@ final class EstadoCuentaSocio
             return new self(
                 'danger',
                 'clock-history',
-                'Tiene '.self::prestamosVencidos($vencidos),
-                "Hasta devolver{$lo} no puede pedir, reservar ni renovar. Ya {$esta} fuera de "
+                ucfirst(self::prestamosVencidos($vencidos)),
+                "Hasta devolver{$lo} no es posible pedir, reservar ni renovar. Ya {$esta} fuera de "
                     ."término: al devolver{$lo} se registra una sanción.",
                 false,
             );
@@ -79,7 +79,7 @@ final class EstadoCuentaSocio
             'success',
             'check-circle-fill',
             'Sin sanciones',
-            'Puede pedir prestados y reservar libros con normalidad.',
+            'Es posible pedir prestados y reservar libros con normalidad.',
             true,
         );
     }

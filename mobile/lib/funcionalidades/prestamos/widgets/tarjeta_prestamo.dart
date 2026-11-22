@@ -79,7 +79,7 @@ class _TarjetaPrestamoState extends ConsumerState<TarjetaPrestamo> {
         const ShadToast(
           title: Text('Solicitud enviada'),
           description: Text(
-            'La biblioteca la va a revisar. Va a ver la respuesta acá mismo.',
+            'La biblioteca la va a revisar. La respuesta aparece acá mismo.',
           ),
         ),
       );

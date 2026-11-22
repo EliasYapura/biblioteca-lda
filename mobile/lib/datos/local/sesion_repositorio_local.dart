@@ -87,7 +87,7 @@ class SesionRepositorioLocal implements SesionRepositorio {
 
     if (!_hayClave && _clavesEnMemoria.isEmpty) {
       throw const CredencialesInvalidasExcepcion(
-        'No se definió la clave de demostración. Ejecute la aplicación con '
+        'No se definió la clave de demostración. Hay que ejecutar la aplicación con '
         '--dart-define=CLAVE_DEMO=...',
       );
     }
@@ -119,7 +119,7 @@ class SesionRepositorioLocal implements SesionRepositorio {
     if (sesion == null) {
       throw const AccesoDenegadoExcepcion(
         'cuenta_inhabilitada',
-        'Su cuenta de socio no está habilitada. Consulte en la biblioteca.',
+        'La cuenta de socio no está habilitada. Consultar en la biblioteca.',
       );
     }
 
@@ -131,8 +131,8 @@ class SesionRepositorioLocal implements SesionRepositorio {
 
   /// Mismo mensaje que el servidor ante cualquier rechazo del registro.
   static const String mensajeNoHabilitado =
-      'No pudimos habilitar el registro con esos datos. Si ya tiene cuenta, '
-      'ingrese con ella; si no, consulte en la biblioteca.';
+      'No se pudo habilitar el registro con esos datos. Si la cuenta ya existe, '
+      'hay que ingresar con ella; si no, consultar en la biblioteca.';
 
   @override
   Future<void> verificarIdentidad({
@@ -169,7 +169,7 @@ class SesionRepositorioLocal implements SesionRepositorio {
     // Como en el servidor, es un error del campo, no una regla de negocio.
     if (_base.usuarioPorNombre(nombre) != null) {
       throw const ValidacionExcepcion('Los datos enviados no son válidos.', {
-        'nombre_usuario': ['Ese nombre de usuario ya está en uso. Elija otro.'],
+        'nombre_usuario': ['Ese nombre de usuario ya está en uso.'],
       });
     }
 

@@ -22,8 +22,8 @@ class RegistroService
      * socio dado de baja, socio que ya tiene cuenta): si fueran distintos, el
      * formulario serviría para averiguar qué DNI son socios y cuáles tienen cuenta.
      */
-    public const MENSAJE_NO_HABILITADO = 'No pudimos habilitar el registro con esos datos. '
-        .'Si ya tiene cuenta, ingrese con ella; si no, consulte en la biblioteca.';
+    public const MENSAJE_NO_HABILITADO = 'No se pudo habilitar el registro con esos datos. '
+        .'Si la cuenta ya existe, hay que ingresar con ella; si no, consultar en la biblioteca.';
 
     /**
      * Verifica que el DNI y el correo correspondan a un socio activo sin cuenta.

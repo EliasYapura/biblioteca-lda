@@ -78,7 +78,7 @@
                                     <div class="btn-group btn-group-sm" role="group">
                                         @if ($reserva->estaPendiente())
                                             <form method="POST" action="{{ route('reservas.ejecutar', $reserva) }}"
-                                                onsubmit="return confirm('¿Confirma que el socio retira el libro? La reserva se convertirá en préstamo.');">
+                                                onsubmit="return confirm('¿Registrar que el socio retira el libro? La reserva se convertirá en préstamo.');">
                                                 @csrf
                                                 <button type="submit" class="btn btn-success btn-sm rounded-end-0" title="Retirar (convertir en préstamo)">
                                                     <i class="bi bi-box-arrow-right"></i>
@@ -113,7 +113,7 @@
     @include('partials.modal-motivo', [
         'id' => 'modalCancelar',
         'titulo' => 'Cancelar Reserva',
-        'pregunta' => '¿Está seguro que desea cancelar la reserva',
+        'pregunta' => '¿Cancelar la reserva',
         'boton' => 'Confirmar Cancelación',
     ])
 @endsection

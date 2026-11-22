@@ -105,7 +105,7 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
                         icon: const Icon(LucideIcons.info),
                         title: const Text('Modo demostración sin clave'),
                         description: const Text(
-                          'Ejecute la aplicación con '
+                          'Ejecutar la aplicación con '
                           '--dart-define=CLAVE_DEMO=suClave para poder ingresar '
                           'con las cuentas de prueba.',
                         ),
@@ -127,23 +127,23 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
                         ShadInputFormField(
                           id: 'usuario',
                           label: const Text('Usuario'),
-                          placeholder: const Text('Su nombre de usuario'),
+                          placeholder: const Text('Nombre de usuario'),
                           keyboardType: TextInputType.text,
                           textInputAction: TextInputAction.next,
                           autofillHints: const [AutofillHints.username],
                           validator: (valor) => valor.trim().isEmpty
-                              ? 'Ingrese su usuario.'
+                              ? 'El usuario es obligatorio.'
                               : null,
                         ),
                         const SizedBox(height: 16),
                         CampoContrasena(
                           id: 'password',
                           label: 'Contraseña',
-                          placeholder: 'Su contraseña',
+                          placeholder: 'Contraseña de la cuenta',
                           textInputAction: TextInputAction.done,
                           autofillHints: const [AutofillHints.password],
                           validator: (valor) => valor.isEmpty
-                              ? 'Ingrese su contraseña.'
+                              ? 'La contraseña es obligatoria.'
                               : null,
                         ),
                       ],
@@ -165,7 +165,7 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
                   // ShadButton no se ajusta al ancho disponible, así que una
                   // etiqueta larga desborda en pantallas angostas.
                   Text(
-                    '¿Todavía no tiene cuenta?',
+                    '¿Todavía sin cuenta?',
                     style: tema.textTheme.muted,
                     textAlign: TextAlign.center,
                   ),
@@ -173,12 +173,12 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
                     onPressed: _enviando
                         ? null
                         : () => context.go(Rutas.registro),
-                    child: const Text('Regístrese'),
+                    child: const Text('Registrarse'),
                   ),
                   const SizedBox(height: 8),
                   // El catálogo es público (enunciado de la Etapa 2, punto 1).
                   Text(
-                    'También puede consultar el catálogo sin cuenta.',
+                    'El catálogo también se puede consultar sin cuenta.',
                     style: tema.textTheme.muted,
                     textAlign: TextAlign.center,
                   ),

@@ -60,8 +60,8 @@ class _Pendientes extends ConsumerWidget {
         children: [
           const EstadoVacio(
             icono: LucideIcons.bookmark,
-            titulo: 'No tiene reservas pendientes',
-            detalle: 'Busque un libro en el catálogo y reserve un ejemplar.',
+            titulo: 'Sin reservas pendientes',
+            detalle: 'Buscar un libro en el catálogo y reservar un ejemplar.',
           ),
           ShadButton.outline(
             onPressed: () => context.go(Rutas.catalogo),
@@ -80,7 +80,7 @@ class _Pendientes extends ConsumerWidget {
       AsyncError(:final error) => Padding(
         padding: const EdgeInsets.only(top: 12),
         child: ErrorConReintento(
-          titulo: 'No pudimos cargar sus reservas',
+          titulo: 'No se pudieron cargar las reservas',
           error: error,
           onReintentar: () => ref.invalidate(reservasPendientesDelSocioProvider),
         ),
@@ -112,7 +112,7 @@ class _Historial extends ConsumerWidget {
       AsyncError(:final error) => Padding(
         padding: const EdgeInsets.only(top: 12),
         child: ErrorConReintento(
-          titulo: 'No pudimos cargar el historial',
+          titulo: 'No se pudo cargar el historial',
           error: error,
           onReintentar: () => ref.invalidate(reservasHistorialDelSocioProvider),
         ),

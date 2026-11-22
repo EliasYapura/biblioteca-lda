@@ -38,7 +38,7 @@ trait ValidaDatosDeCatalogo
             'portada.mimes' => 'La portada debe ser JPG, PNG o WEBP.',
             'portada.max' => 'La portada no puede superar los 2 MB.',
             'portada.dimensions' => 'El archivo de la portada no es una imagen válida.',
-            'portada.uploaded' => 'No se pudo subir la portada. Verifique que no supere los 2 MB.',
+            'portada.uploaded' => 'No se pudo subir la portada. Verificar que no supere los 2 MB.',
         ];
     }
 

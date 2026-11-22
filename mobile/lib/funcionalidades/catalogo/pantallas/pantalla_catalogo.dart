@@ -81,7 +81,7 @@ class _PantallaCatalogoState extends ConsumerState<PantallaCatalogo> {
       onNotification: _alDesplazar,
       child: Pagina(
         titulo: 'Catálogo',
-        subtitulo: 'Busque por título, autor o ISBN',
+        subtitulo: 'Buscar por título, autor o ISBN',
         acciones: [
           if (!haySesion)
             ShadButton(
@@ -128,14 +128,14 @@ class _PantallaCatalogoState extends ConsumerState<PantallaCatalogo> {
                 titulo: 'Sin resultados',
                 detalle: filtros.estaVacio
                     ? 'El catálogo está vacío.'
-                    : 'Pruebe con otro término o quite algún filtro.',
+                    : 'Probar con otro término o quitar algún filtro.',
               ),
               AsyncData(:final value) => _Resultados(
                 estado: value,
                 filtros: filtros,
               ),
               AsyncError(:final error) => ErrorConReintento(
-                titulo: 'No pudimos cargar el catálogo',
+                titulo: 'No se pudo cargar el catálogo',
                 error: error,
                 onReintentar: () => ref.invalidate(catalogoProvider),
               ),
@@ -248,7 +248,7 @@ class _SesionSinVerificarState extends ConsumerState<_SesionSinVerificar> {
       if (!mounted) return;
       ShadToaster.of(context).show(
         ShadToast.destructive(
-          title: Text(tituloDeError(e, 'No pudimos recuperar su sesión')),
+          title: Text(tituloDeError(e, 'No se pudo recuperar la sesión')),
           description: Text(mensajeDeError(e)),
         ),
       );
@@ -262,13 +262,13 @@ class _SesionSinVerificarState extends ConsumerState<_SesionSinVerificar> {
     padding: const EdgeInsets.only(bottom: 12),
     child: ShadAlert(
       icon: const Icon(LucideIcons.cloudOff),
-      title: const Text('Su sesión sigue guardada'),
+      title: const Text('La sesión sigue guardada'),
       description: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'No pudimos verificarla porque no había conexión. Cuando vuelva, '
-            'recupérela sin ingresar de nuevo.',
+            'No se pudo verificar porque no había conexión. Cuando haya conexión, '
+            'se puede recuperar sin ingresar de nuevo.',
           ),
           const SizedBox(height: 8),
           ShadButton.outline(
@@ -309,7 +309,7 @@ class _PieDeLista extends ConsumerWidget {
       return Padding(
         padding: const EdgeInsets.only(top: 8),
         child: ErrorConReintento(
-          titulo: 'No pudimos cargar más libros',
+          titulo: 'No se pudieron cargar más libros',
           error: error,
           onReintentar: notificador.cargarMas,
         ),

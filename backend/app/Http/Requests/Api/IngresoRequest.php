@@ -28,9 +28,9 @@ class IngresoRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'nombre_usuario.required' => 'Ingrese su nombre de usuario.',
+            'nombre_usuario.required' => 'El nombre de usuario es obligatorio.',
             'nombre_usuario.max' => 'El nombre de usuario no puede superar los 50 caracteres.',
-            'password.required' => 'Ingrese su contraseña.',
+            'password.required' => 'La contraseña es obligatoria.',
             'dispositivo.required' => 'Falta identificar el dispositivo.',
             'dispositivo.max' => 'El nombre del dispositivo no puede superar los 100 caracteres.',
         ];

@@ -150,7 +150,7 @@ void main() {
         momento: ahora,
       );
 
-      expect(motivo, contains('Ya pidió'));
+      expect(motivo, contains('ya está pedida'));
     });
 
     test('después de un rechazo no se puede volver a solicitar', () {

@@ -112,7 +112,7 @@
     @include('partials.modal-motivo', [
         'id' => 'modalBaja',
         'titulo' => 'Confirmar Baja de Socio',
-        'pregunta' => '¿Está seguro que desea dar de baja al socio',
+        'pregunta' => '¿Dar de baja al socio',
         'boton' => 'Confirmar Baja',
         'metodo' => 'DELETE',
     ])

@@ -7,7 +7,7 @@
         <div class="col-md-12">
             <div class="alert alert-info">
                 <h4 class="alert-heading">¡Bienvenido/a, {{ $usuario->nombre_usuario }}!</h4>
-                <p class="mb-0">Desde aquí puede consultar su perfil, ver sus préstamos activos y el historial de reservas.</p>
+                <p class="mb-0">Desde aquí se consultan el perfil, los préstamos activos y el historial de reservas.</p>
             </div>
         </div>
 
@@ -22,7 +22,7 @@
                     <div class="card-body text-center">
                         <i class="bi bi-book display-1 text-primary"></i>
                         <h5 class="card-title mt-3">Mis Préstamos</h5>
-                        <p class="card-text">Consulte sus libros prestados</p>
+                        <p class="card-text">Consultar los libros prestados</p>
                         <a href="{{ route('portal.prestamos') }}" class="btn btn-primary">Ver</a>
                     </div>
                 </div>
@@ -32,7 +32,7 @@
                     <div class="card-body text-center">
                         <i class="bi bi-calendar-check display-1 text-success"></i>
                         <h5 class="card-title mt-3">Mis Reservas</h5>
-                        <p class="card-text">Consulte sus reservas</p>
+                        <p class="card-text">Consultar las reservas</p>
                         <a href="{{ route('portal.reservas.index') }}" class="btn btn-success">Ver</a>
                     </div>
                 </div>
@@ -42,7 +42,7 @@
                     <div class="card-body text-center">
                         <i class="bi bi-person display-1 text-info"></i>
                         <h5 class="card-title mt-3">Mi Perfil</h5>
-                        <p class="card-text">Consulte sus datos</p>
+                        <p class="card-text">Consultar los datos personales</p>
                         <a href="{{ route('portal.perfil') }}" class="btn btn-info">Ver</a>
                     </div>
                 </div>
@@ -50,7 +50,7 @@
         @else
             <div class="col-md-12">
                 <div class="alert alert-warning mb-0">
-                    Su usuario no está vinculado a una ficha de socio. Comuníquese con la biblioteca.
+                    El usuario no está vinculado a una ficha de socio. Consultar en la biblioteca.
                 </div>
             </div>
         @endcan

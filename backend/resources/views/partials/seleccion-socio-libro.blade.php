@@ -11,7 +11,7 @@
             <label for="buscar_socio" class="form-label">Buscar Socio *</label>
             <input type="text" class="form-control" id="buscar_socio" autocomplete="off"
                 placeholder="Buscar por DNI, apellido o nombres...">
-            <small class="text-muted">Escriba al menos 3 caracteres para buscar</small>
+            <small class="text-muted">Escribir al menos 3 caracteres para buscar</small>
             <div id="resultados_socio" class="list-group mt-2 d-none" style="max-height: 300px; overflow-y: auto;"></div>
         </div>
 
@@ -44,7 +44,7 @@
             <label for="buscar_libro" class="form-label">Buscar Libro *</label>
             <input type="text" class="form-control" id="buscar_libro" autocomplete="off"
                 placeholder="Buscar por título, autor o ISBN...">
-            <small class="text-muted">Escriba al menos 3 caracteres para buscar</small>
+            <small class="text-muted">Escribir al menos 3 caracteres para buscar</small>
             <div id="resultados_libro" class="list-group mt-2 d-none" style="max-height: 300px; overflow-y: auto;"></div>
         </div>
 

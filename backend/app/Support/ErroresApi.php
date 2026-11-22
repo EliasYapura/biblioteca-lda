@@ -45,10 +45,10 @@ class ErroresApi
             $e instanceof ApiException => self::respuesta($e->estado, $e->codigo, $e->getMessage()),
 
             $e instanceof AuthenticationException => self::respuesta(401, 'no_autenticado',
-                'La sesión venció o no es válida. Ingrese nuevamente.'),
+                'La sesión venció o no es válida. Es necesario ingresar nuevamente.'),
 
             $e instanceof AccessDeniedHttpException => self::respuesta(403, 'prohibido',
-                'No tiene permiso para realizar esta operación.'),
+                'La cuenta no tiene permiso para realizar esta operación.'),
 
             $e instanceof NotFoundHttpException => self::respuesta(404, 'no_encontrado',
                 'El recurso solicitado no existe.'),
@@ -57,13 +57,13 @@ class ErroresApi
                 'El método HTTP no está permitido para esta ruta.', [], $e->getHeaders()),
 
             $e instanceof TooManyRequestsHttpException => self::respuesta(429, 'demasiados_intentos',
-                'Demasiados intentos. Espere un momento y vuelva a probar.', [], $e->getHeaders()),
+                'Demasiados intentos. Esperar un momento y volver a probar.', [], $e->getHeaders()),
 
             $e instanceof HttpExceptionInterface => self::respuesta($e->getStatusCode(), 'error_http',
                 'No se pudo procesar el pedido.', [], $e->getHeaders()),
 
             default => self::respuesta(500, 'error_servidor',
-                'Ocurrió un error en el servidor. Intente nuevamente más tarde.'),
+                'Ocurrió un error en el servidor. Intentar nuevamente más tarde.'),
         };
     }
 

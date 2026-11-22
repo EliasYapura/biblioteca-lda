@@ -119,7 +119,7 @@ class PortalSocioTest extends TestCase
         $this->actingAs($this->usuario)->get(route('portal.perfil'))
             ->assertOk()
             ->assertSee('Sin sanciones')
-            ->assertSee('Puede pedir prestados y reservar libros con normalidad.');
+            ->assertSee('Es posible pedir prestados y reservar libros con normalidad.');
     }
 
     public function test_con_una_sancion_muestra_cuantas_lleva_y_no_el_mensaje_anterior(): void
@@ -127,8 +127,8 @@ class PortalSocioTest extends TestCase
         $this->socio->forceFill(['sancionado' => true, 'sanciones_acumuladas' => 1])->save();
 
         $this->actingAs($this->usuario)->get(route('portal.perfil'))
-            ->assertSee('Tiene 1 de 3 sanciones')
-            ->assertSee('No puede pedir, reservar ni renovar libros.')
+            ->assertSee('1 de 3 sanciones')
+            ->assertSee('No es posible pedir, reservar ni renovar libros.')
             // El aviso de la Etapa 1, de cuando la sanción era indefinida.
             ->assertDontSee('Usted se encuentra sancionado')
             ->assertDontSee('Sin sanciones');
@@ -168,7 +168,7 @@ class PortalSocioTest extends TestCase
 
         foreach (['dashboard', 'portal.perfil'] as $ruta) {
             $this->actingAs($this->usuario)->get(route($ruta))
-                ->assertSee('Tiene 1 préstamo vencido')
+                ->assertSee('1 préstamo vencido')
                 ->assertSee('al devolverlo se registra una sanción')
                 ->assertDontSee('Sin sanciones');
         }

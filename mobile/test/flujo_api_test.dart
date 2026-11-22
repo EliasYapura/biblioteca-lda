@@ -98,7 +98,7 @@ void main() {
     await montar(tester);
     await ingresar(tester);
 
-    expect(find.text('Libros en su poder'), findsOneWidget);
+    expect(find.text('Libros en préstamo'), findsOneWidget);
     expect(find.text('1 de 3'), findsOneWidget);
     expect(servidor.pedidosA('GET', 'prestamos'), isNotEmpty);
     // Todo lo protegido viaja con el token emitido al ingresar.
@@ -193,7 +193,7 @@ void main() {
     await ingresar(tester);
     await irA(tester, 'Perfil');
 
-    expect(find.text('Tiene 1 préstamo vencido'), findsOneWidget);
+    expect(find.text('1 préstamo vencido'), findsOneWidget);
     expect(find.textContaining('con normalidad'), findsNothing);
     expect(find.textContaining('se registra una sanción'), findsOneWidget);
   });
@@ -230,7 +230,7 @@ void main() {
     await pulsar(tester, find.text('Redes de Computadoras'));
 
     // El detalle es público: sigue en pantalla, pero ya como visitante.
-    expect(find.text('Ingrese para reservar'), findsOneWidget);
+    expect(find.text('Ingresar para reservar'), findsOneWidget);
 
     await pulsar(tester, find.widgetWithText(ShadButton, 'Ingresar'));
 
@@ -264,13 +264,13 @@ void main() {
       await ingresar(tester);
 
       expect(find.text('Sin conexión'), findsOneWidget);
-      expect(find.textContaining('No pudimos conectarnos'), findsOneWidget);
+      expect(find.textContaining('No se pudo conectar'), findsOneWidget);
       expect(find.textContaining('Excepcion'), findsNothing);
 
       servidor.sinRespuestaEn.clear();
       await pulsar(tester, find.text('Reintentar'));
 
-      expect(find.text('Libros en su poder'), findsOneWidget);
+      expect(find.text('Libros en préstamo'), findsOneWidget);
     });
 
     testWidgets('el historial que no cargó se puede reintentar', (tester) async {
@@ -285,7 +285,7 @@ void main() {
       servidor.sinRed = false;
       await pulsar(tester, find.text('Reintentar'));
 
-      expect(find.text('Todavía no devolvió ningún libro'), findsOneWidget);
+      expect(find.text('Todavía no hay libros devueltos'), findsOneWidget);
     });
 
     testWidgets('al actualizar sin red se conservan los préstamos ya cargados', (tester) async {
@@ -326,13 +326,13 @@ void main() {
       await montar(tester, almacen: AlmacenCredencialesEnMemoria(tokenInicial: token));
 
       expect(barra, findsNothing);
-      expect(find.text('Su sesión sigue guardada'), findsOneWidget);
+      expect(find.text('La sesión sigue guardada'), findsOneWidget);
 
       servidor.sinRed = false;
       await pulsar(tester, find.text('Recuperar sesión'));
 
       expect(barra, findsOneWidget);
-      expect(find.text('Su sesión sigue guardada'), findsNothing);
+      expect(find.text('La sesión sigue guardada'), findsNothing);
       expect(servidor.pedidosA('POST', 'sesiones'), hasLength(1), reason: 'Sin volver a ingresar.');
     });
 
@@ -372,6 +372,6 @@ void main() {
     await asentar(tester);
 
     expect(servidor.pedidosA('GET', 'cuenta').length, previas + 1);
-    expect(find.text('Libros en su poder'), findsOneWidget);
+    expect(find.text('Libros en préstamo'), findsOneWidget);
   });
 }

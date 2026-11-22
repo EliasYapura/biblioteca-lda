@@ -45,7 +45,7 @@ class Pagina extends StatelessWidget {
       if (!context.mounted) return;
       ShadToaster.of(context).show(
         ShadToast.destructive(
-          title: Text(tituloDeError(e, 'No pudimos actualizar')),
+          title: Text(tituloDeError(e, 'No se pudo actualizar')),
           description: Text(mensajeDeError(e)),
         ),
       );

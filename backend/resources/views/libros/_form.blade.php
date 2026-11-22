@@ -5,7 +5,7 @@
 <div class="row mb-3">
     <div class="col-md-8">
         <label for="titulo" class="form-label">Título *</label>
-        <input type="text" id="titulo" name="titulo" maxlength="200" required placeholder="Ingrese el título completo del libro"
+        <input type="text" id="titulo" name="titulo" maxlength="200" required placeholder="Título completo del libro"
             class="form-control @error('titulo') is-invalid @enderror" value="{{ old('titulo', $libro->titulo) }}">
         @error('titulo') <div class="invalid-feedback">{{ $message }}</div> @enderror
     </div>
@@ -48,7 +48,7 @@
     <div class="col-md-6">
         <label for="disciplina" class="form-label">Disciplina *</label>
         <select id="disciplina" name="disciplina" required class="form-select @error('disciplina') is-invalid @enderror">
-            <option value="">Seleccione una disciplina...</option>
+            <option value="">Seleccionar una disciplina...</option>
             @foreach (\App\Models\Libro::DISCIPLINAS as $disciplina)
                 <option value="{{ $disciplina }}" @selected(old('disciplina', $libro->disciplina) === $disciplina)>{{ $disciplina }}</option>
             @endforeach

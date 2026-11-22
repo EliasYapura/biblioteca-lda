@@ -104,7 +104,7 @@ class _ErrorDelLibro extends StatelessWidget {
     }
 
     return ErrorConReintento(
-      titulo: 'No pudimos cargar el libro',
+      titulo: 'No se pudo cargar el libro',
       error: error,
       onReintentar: onReintentar,
     );
@@ -197,10 +197,10 @@ class _InvitacionAIngresar extends StatelessWidget {
       const SizedBox(height: 12),
       ShadAlert(
         icon: const Icon(LucideIcons.lock),
-        title: const Text('Ingrese para reservar'),
+        title: const Text('Ingresar para reservar'),
         description: const Text(
-          'Con su cuenta de socio va a ver los ejemplares disponibles, cuándo '
-          'vuelve el próximo y va a poder reservarlo.',
+          'Con una cuenta de socio se ven los ejemplares disponibles, cuándo '
+          'vuelve el próximo y se puede reservar.',
         ),
       ),
       const SizedBox(height: 12),
@@ -259,7 +259,7 @@ class _Circulacion extends ConsumerWidget {
         ],
       ),
       AsyncError(:final error) => ErrorConReintento(
-        titulo: 'No pudimos consultar los ejemplares',
+        titulo: 'No se pudieron consultar los ejemplares',
         error: error,
         onReintentar: () => ref.invalidate(circulacionProvider(libro.idLibro)),
       ),
@@ -301,7 +301,7 @@ class _BloqueReserva extends ConsumerWidget {
               ? 'Por ahora no hay ninguna copia libre de este libro.'
               : 'El próximo ejemplar se devuelve el '
                     '${Fechas.corta(circulacion.proximaDevolucion!)}. '
-                    'Vuelva a consultar después de esa fecha.',
+                    'Conviene volver a consultar después de esa fecha.',
         ),
       );
     }
@@ -335,7 +335,7 @@ class _BloqueReserva extends ConsumerWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'No puede reservar este libro',
+                    'No es posible reservar este libro',
                     style: tema.textTheme.small.copyWith(
                       fontWeight: FontWeight.w700,
                       color: colores.atencion,
@@ -422,7 +422,7 @@ class _DialogoReservaState extends ConsumerState<_DialogoReserva> {
         ShadToast(
           title: const Text('Reserva registrada'),
           description: Text(
-            'Pase a retirar ${widget.libro.titulo} el '
+            '${widget.libro.titulo} queda para retirar el '
             '${Fechas.corta(_retiro)}.',
           ),
         ),
@@ -519,7 +519,7 @@ class _DialogoReservaState extends ConsumerState<_DialogoReserva> {
             ),
             const SizedBox(height: 10),
             Text(
-              'Si lo retira ese día, el préstamo vence el '
+              'Si se retira ese día, el préstamo vence el '
               '${Fechas.corta(DiasHabiles.calcularFechaVencimiento(_retiro))}.',
               style: tema.textTheme.muted,
             ),

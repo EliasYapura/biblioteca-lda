@@ -55,7 +55,7 @@ class UpdateLibroRequest extends FormRequest
             'edicion.max' => 'La edición no puede superar los 50 caracteres.',
             'editorial.required' => 'La editorial es obligatoria.',
             'editorial.max' => 'La editorial no puede superar los 100 caracteres.',
-            'disciplina.required' => 'Seleccione una disciplina.',
+            'disciplina.required' => 'La disciplina es obligatoria.',
             'disciplina.in' => 'La disciplina seleccionada no es válida.',
         ];
     }

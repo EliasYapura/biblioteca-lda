@@ -23,12 +23,12 @@
                 <div class="modal-body">
                     <div class="alert alert-warning">
                         <i class="bi bi-exclamation-triangle"></i>
-                        {{ $pregunta }} <strong data-nombre>{{ $nombre ?? '' }}</strong>
+                        {{ $pregunta }} <strong data-nombre>{{ $nombre ?? '' }}</strong>{{ str_starts_with($pregunta, '¿') ? '?' : '' }}
                     </div>
                     <div class="mb-3">
                         <label for="{{ $id }}-motivo" class="form-label">{{ $motivoOpcional ? 'Motivo (opcional)' : 'Motivo *' }}</label>
                         <textarea class="form-control" id="{{ $id }}-motivo" name="motivo" rows="3" @required(! $motivoOpcional)
-                            maxlength="{{ $motivoOpcional ? 500 : 1000 }}" placeholder="Indique el motivo..."></textarea>
+                            maxlength="{{ $motivoOpcional ? 500 : 1000 }}" placeholder="Escribir el motivo..."></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">

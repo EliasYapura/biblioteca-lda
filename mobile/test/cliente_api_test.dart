@@ -142,9 +142,9 @@ void main() {
 
     test('409 trae todos los motivos de la regla de negocio', () async {
       final error = await errorDe(409, {
-        'mensaje': 'Tiene 3 préstamos activos.',
+        'mensaje': 'El socio ya tiene 3 libros prestados (límite máximo).',
         'codigo': 'regla_negocio',
-        'motivos': ['Tiene 3 préstamos activos.', 'Tiene un préstamo vencido.'],
+        'motivos': ['El socio ya tiene 3 libros prestados (límite máximo).', 'El socio tiene préstamos vencidos sin devolver.'],
       });
 
       expect(error, isA<ReglaNegocioExcepcion>());
@@ -240,7 +240,7 @@ void main() {
   test('un error desconocido no muestra su texto técnico', () {
     expect(
       mensajeDeError(StateError('Bad state: null check operator')),
-      'Ocurrió un error inesperado. Intente nuevamente.',
+      'Ocurrió un error inesperado. Intentar nuevamente.',
     );
   });
 }

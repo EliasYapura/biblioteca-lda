@@ -126,7 +126,7 @@
                                 <img src="{{ route('socios.dni', [$socio, $lado]) }}" alt="{{ $etiqueta }}"
                                     class="img-thumbnail" style="max-height: 250px;">
                             </a>
-                            <p class="text-muted small mt-2"><i class="bi bi-zoom-in"></i> Haga clic para ver en tamaño completo</p>
+                            <p class="text-muted small mt-2"><i class="bi bi-zoom-in"></i> Clic para ver en tamaño completo</p>
                         @else
                             <div class="alert alert-secondary"><i class="bi bi-image"></i> Sin imagen</div>
                         @endif

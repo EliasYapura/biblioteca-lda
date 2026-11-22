@@ -145,7 +145,7 @@ class SolicitudRenovacionService
             ->contains('estado', SolicitudRenovacion::ESTADO_RECHAZADA);
 
         return $rechazada
-            ? 'La biblioteca ya rechazó la renovación de este préstamo. Se pide una sola vez: si necesita más tiempo, consulte en la biblioteca.'
+            ? 'La biblioteca ya rechazó la renovación de este préstamo. Se pide una sola vez: para más tiempo, hay que consultar en la biblioteca.'
             : null;
     }
 

@@ -28,9 +28,9 @@ class StoreReservaSocioRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'id_ejemplar.required' => 'Seleccione un ejemplar.',
+            'id_ejemplar.required' => 'El ejemplar es obligatorio.',
             'id_ejemplar.exists' => 'El ejemplar seleccionado no existe.',
-            'fecha_inicio.required' => 'Seleccione la fecha de retiro.',
+            'fecha_inicio.required' => 'La fecha de retiro es obligatoria.',
             'fecha_inicio.date_format' => 'La fecha de retiro no es válida.',
             'fecha_inicio.after' => 'La fecha de retiro debe ser, como mínimo, mañana.',
         ];

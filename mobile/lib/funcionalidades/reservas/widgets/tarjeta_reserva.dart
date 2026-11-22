@@ -58,12 +58,12 @@ class _TarjetaReservaState extends ConsumerState<TarjetaReserva> {
             child: ShadInputFormField(
               id: 'motivo',
               label: const Text('Motivo'),
-              placeholder: const Text('Por qué ya no la necesita'),
+              placeholder: const Text('Por qué ya no se necesita'),
               maxLines: 2,
               validator: (valor) {
                 final motivo = valor.trim();
-                if (motivo.isEmpty) return 'Indique el motivo.';
-                if (motivo.length < 5) return 'Escriba un motivo más claro.';
+                if (motivo.isEmpty) return 'El motivo es obligatorio.';
+                if (motivo.length < 5) return 'El motivo es demasiado corto.';
 
                 return null;
               },
@@ -151,8 +151,8 @@ class _TarjetaReservaState extends ConsumerState<TarjetaReserva> {
                       children: [
                         Text(
                           dias < 0
-                              ? 'Debías retirarlo ${Fechas.relativo(dias)}'
-                              : 'Retírelo ${Fechas.relativo(dias)}',
+                              ? 'Había que retirarlo ${Fechas.relativo(dias)}'
+                              : 'Retirar ${Fechas.relativo(dias)}',
                           style: tema.textTheme.small.copyWith(
                             color: color,
                             fontWeight: FontWeight.w700,
@@ -171,7 +171,7 @@ class _TarjetaReservaState extends ConsumerState<TarjetaReserva> {
             ),
             const SizedBox(height: 10),
             Text(
-              'Si lo retira en término, el préstamo vence el '
+              'Si se retira en término, el préstamo vence el '
               '${Fechas.corta(reserva.vencimientoSiRetira)}.',
               style: tema.textTheme.muted,
             ),

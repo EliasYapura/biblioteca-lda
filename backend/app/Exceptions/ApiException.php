@@ -38,6 +38,6 @@ class ApiException extends RuntimeException
 
     public static function cuentaInhabilitada(): self
     {
-        return new self(403, 'cuenta_inhabilitada', 'Su cuenta de socio no está habilitada. Consulte en la biblioteca.');
+        return new self(403, 'cuenta_inhabilitada', 'La cuenta de socio no está habilitada. Consultar en la biblioteca.');
     }
 }

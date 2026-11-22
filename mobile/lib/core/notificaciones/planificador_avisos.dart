@@ -45,11 +45,11 @@ class PlanificadorAvisos {
             id: _idDe(prestamo.idPrestamo, 0),
             idPrestamo: prestamo.idPrestamo,
             momento: previo,
-            titulo: 'Su préstamo vence pronto',
+            titulo: 'Un préstamo vence pronto',
             cuerpo:
                 '${item.libro.titulo} vence el '
-                '${Fechas.corta(vencimiento)}. Puede pedir la renovación '
-                'desde la aplicación si todavía no lo hizo.',
+                '${Fechas.corta(vencimiento)}. La renovación se puede pedir '
+                'desde la aplicación, si todavía no se pidió.',
           ),
         );
       }
@@ -61,11 +61,11 @@ class PlanificadorAvisos {
             id: _idDe(prestamo.idPrestamo, 1),
             idPrestamo: prestamo.idPrestamo,
             momento: elDia,
-            titulo: 'Su préstamo vence hoy',
+            titulo: 'Un préstamo vence hoy',
             cuerpo:
                 '${item.libro.titulo} vence hoy a las '
-                '${DiasHabiles.horaCierre}:00. Devuélvalo o pida la renovación para '
-                'evitar una sanción.',
+                '${DiasHabiles.horaCierre}:00. Para evitar una sanción, hay que '
+                'devolverlo o pedir la renovación.',
           ),
         );
       }

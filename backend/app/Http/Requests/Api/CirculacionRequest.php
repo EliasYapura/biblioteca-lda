@@ -27,7 +27,7 @@ class CirculacionRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'libros.required' => 'Indique los libros, separados por comas.',
+            'libros.required' => 'Los libros son obligatorios, separados por comas.',
             'libros.regex' => 'Los libros deben ser números separados por comas, sin espacios.',
             'ids.max' => 'Se pueden consultar hasta '.self::MAXIMO_LIBROS.' libros a la vez.',
         ];

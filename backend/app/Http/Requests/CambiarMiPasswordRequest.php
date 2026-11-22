@@ -25,9 +25,9 @@ class CambiarMiPasswordRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'password_actual.required' => 'Ingrese su contraseña actual.',
+            'password_actual.required' => 'La contraseña actual es obligatoria.',
             'password_actual.current_password' => 'La contraseña actual es incorrecta.',
-            'password.required' => 'Ingrese la nueva contraseña.',
+            'password.required' => 'La nueva contraseña es obligatoria.',
             'password.min' => 'La nueva contraseña debe tener al menos 6 caracteres.',
             'password.confirmed' => 'Las contraseñas nuevas no coinciden.',
             'password.different' => 'La nueva contraseña debe ser distinta de la actual.',

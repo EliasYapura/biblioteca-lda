@@ -95,7 +95,7 @@ class ClienteApi {
       ).timeout(tiempoMaximo);
     } on TimeoutException {
       throw const SinConexionExcepcion(
-        'La biblioteca está tardando demasiado en responder. Intente de nuevo.',
+        'La biblioteca está tardando demasiado en responder. Intentar de nuevo.',
       );
     } on SocketException {
       throw const SinConexionExcepcion();
@@ -155,16 +155,16 @@ class ClienteApi {
       401 => const SesionVencidaExcepcion(),
       403 => AccesoDenegadoExcepcion(
         codigo.isEmpty ? 'prohibido' : codigo,
-        mensaje ?? 'No tiene permiso para realizar esta operación.',
+        mensaje ?? 'La cuenta no tiene permiso para realizar esta operación.',
       ),
-      404 => NoEncontradoExcepcion(mensaje ?? 'Lo que busca no existe.'),
+      404 => NoEncontradoExcepcion(mensaje ?? 'El recurso solicitado no existe.'),
       409 => ReglaNegocioExcepcion(_lista(json['motivos'], mensaje)),
       422 => ValidacionExcepcion(
         mensaje ?? 'Los datos enviados no son válidos.',
         _errores(json['errores']),
       ),
       429 => DemasiadosIntentosExcepcion(
-        mensaje ?? 'Demasiados intentos. Espere un momento.',
+        mensaje ?? 'Demasiados intentos. Esperar un momento y volver a probar.',
         reintentarEn: switch (int.tryParse(respuesta.headers['retry-after'] ?? '')) {
           final segundos? => Duration(seconds: segundos),
           null => null,

@@ -47,7 +47,7 @@ class ErroresApiTest extends TestCase
         $respuesta = $this->getJson('/api/v1/prueba-error')
             ->assertStatus(500)
             ->assertExactJson([
-                'mensaje' => 'Ocurrió un error en el servidor. Intente nuevamente más tarde.',
+                'mensaje' => 'Ocurrió un error en el servidor. Intentar nuevamente más tarde.',
                 'codigo' => 'error_servidor',
             ]);
 

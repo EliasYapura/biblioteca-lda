@@ -119,7 +119,7 @@ class RegistroApiTest extends TestCase
         $this->registrar($this->socio(), 'ocupado')
             ->assertUnprocessable()
             ->assertJsonPath('codigo', 'validacion')
-            ->assertJsonPath('errores.nombre_usuario.0', 'Ese nombre de usuario ya está en uso. Elija otro.');
+            ->assertJsonPath('errores.nombre_usuario.0', 'Ese nombre de usuario ya está en uso.');
     }
 
     public function test_el_nombre_de_usuario_tiene_al_menos_4_caracteres(): void

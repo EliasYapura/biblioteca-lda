@@ -34,7 +34,7 @@ class StorePrestamoRequest extends FormRequest
             'id_socio.exists' => 'El socio seleccionado no existe.',
             'id_ejemplar.required' => 'Debe seleccionar un ejemplar.',
             'id_ejemplar.exists' => 'El ejemplar seleccionado no existe.',
-            'tipo.required' => 'Seleccione el tipo de préstamo.',
+            'tipo.required' => 'El tipo de préstamo es obligatorio.',
             'tipo.in' => 'El tipo de préstamo debe ser normal o en sala.',
         ];
     }

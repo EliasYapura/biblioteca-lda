@@ -101,7 +101,7 @@
 
 <h6 class="border-bottom pb-2 mb-3 mt-4">Imágenes del DNI</h6>
 @if ($esEdicion)
-    <p class="text-muted small">Deje los campos vacíos si no desea cambiar las imágenes actuales.</p>
+    <p class="text-muted small">Dejar los campos vacíos para conservar las imágenes actuales.</p>
 @endif
 <div class="row mb-3">
     @foreach (['frente' => 'DNI Frente', 'dorso' => 'DNI Dorso'] as $lado => $etiqueta)

@@ -321,9 +321,9 @@ class _ServidorSimulado {
       case ('POST', 'registro/verificacion'):
         if (cuerpo['correo'] != 'martin.quiroga@ejemplo.test') {
           return _json(409, {
-            'mensaje': 'No pudimos habilitar el registro con esos datos.',
+            'mensaje': 'No se pudo habilitar el registro con esos datos.',
             'codigo': 'regla_negocio',
-            'motivos': ['No pudimos habilitar el registro con esos datos.'],
+            'motivos': ['No se pudo habilitar el registro con esos datos.'],
           });
         }
         return _json(200, {'data': {'habilitado': true}});
@@ -333,7 +333,7 @@ class _ServidorSimulado {
           return _json(422, {
             'mensaje': 'Los datos enviados no son válidos.',
             'codigo': 'validacion',
-            'errores': {'nombre_usuario': ['Ese nombre de usuario ya está en uso. Elija otro.']},
+            'errores': {'nombre_usuario': ['Ese nombre de usuario ya está en uso.']},
           });
         }
         return _json(201, {'data': _usuario()});

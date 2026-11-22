@@ -14,7 +14,7 @@
         </div>
         <div class="card-body">
             @if ($activos->isEmpty())
-                <p class="text-muted mb-0">No tiene préstamos activos.</p>
+                <p class="text-muted mb-0">Sin préstamos activos.</p>
             @else
                 <div class="table-responsive">
                     <table class="table align-middle">
@@ -91,7 +91,7 @@
         </div>
         <div class="card-body">
             @if ($historial->isEmpty())
-                <p class="text-muted mb-0">Todavía no tiene préstamos devueltos.</p>
+                <p class="text-muted mb-0">Todavía no hay préstamos devueltos.</p>
             @else
                 <div class="table-responsive">
                     <table class="table table-sm">
