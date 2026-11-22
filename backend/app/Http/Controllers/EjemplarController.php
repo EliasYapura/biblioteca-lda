@@ -8,7 +8,6 @@ use App\Http\Requests\UpdateEjemplarRequest;
 use App\Models\Ejemplar;
 use App\Models\Libro;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
@@ -27,10 +26,7 @@ class EjemplarController extends Controller
 
     public function store(StoreEjemplarRequest $request, Libro $libro): RedirectResponse
     {
-        DB::transaction(function () use ($request, $libro) {
-            $libro->ejemplares()->create($request->validated());
-            $libro->sincronizarCantidad();
-        });
+        $libro->agregarEjemplar($request->validated());
 
         return redirect()->route('libros.ejemplares.index', $libro)->with('success', 'Ejemplar creado exitosamente.');
     }

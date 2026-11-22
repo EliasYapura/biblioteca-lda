@@ -3,6 +3,8 @@
 use App\Http\Controllers\Api\CatalogoController;
 use App\Http\Controllers\Api\CirculacionController;
 use App\Http\Controllers\Api\CuentaController;
+use App\Http\Controllers\Api\EjemplarController;
+use App\Http\Controllers\Api\LibroController;
 use App\Http\Controllers\Api\PrestamoController;
 use App\Http\Controllers\Api\RegistroController;
 use App\Http\Controllers\Api\ReservaController;
@@ -84,6 +86,30 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('{socio}/dni', 'imagenes')->name('dni.store');
             Route::get('{socio}/dni/{lado}', 'imagen')->whereIn('lado', Socio::LADOS_DNI)->name('dni.show');
             Route::delete('{socio}/sancion', 'levantarSancion')->name('sancion.destroy');
+        });
+
+    // ------------------------------------
+    // Libros y ejemplares — personal
+    // ------------------------------------
+    Route::middleware('can:'.Permiso::LIBROS_GESTIONAR)->whereNumber(['libro', 'ejemplar'])
+        ->group(function () {
+            Route::prefix('libros')->name('api.libros.')->controller(LibroController::class)
+                ->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::post('/', 'store')->name('store');
+                    Route::get('{libro}', 'show')->name('show');
+                    Route::patch('{libro}', 'update')->name('update');
+                    Route::delete('{libro}', 'destroy')->name('destroy');
+                    Route::post('{libro}/portada', 'portada')->name('portada.store');
+                    Route::delete('{libro}/portada', 'quitarPortada')->name('portada.destroy');
+                });
+
+            Route::controller(EjemplarController::class)->name('api.ejemplares.')->group(function () {
+                Route::get('libros/{libro}/ejemplares', 'index')->name('index');
+                Route::post('libros/{libro}/ejemplares', 'store')->name('store');
+                Route::patch('ejemplares/{ejemplar}', 'update')->name('update');
+                Route::delete('ejemplares/{ejemplar}', 'destroy')->name('destroy');
+            });
         });
 
     // ------------------------------------

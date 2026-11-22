@@ -110,6 +110,11 @@ class Ejemplar extends Model
      */
     public function darDeBaja(int $idUsuario, string $motivo): void
     {
+        // Una segunda baja duplicaría el registro de auditoría.
+        if (! $this->activo) {
+            throw ReglaNegocioException::con('El ejemplar ya está dado de baja.');
+        }
+
         if ($this->estaPrestado() || $this->estaReservado()) {
             throw ReglaNegocioException::con('No se puede dar de baja el ejemplar porque está prestado o reservado.');
         }

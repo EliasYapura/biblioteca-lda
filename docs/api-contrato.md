@@ -423,23 +423,23 @@ catálogo oculta, como los ejemplares de cada libro, y los modifican.
 
 | Método | Ruta | Permiso | Descripción | Estado |
 |---|---|---|---|---|
-| GET | `/libros` | `libros.gestionar` | Libros activos, con búsqueda | 🔲 |
-| POST | `/libros` | `libros.gestionar` | Registra un libro con sus ejemplares | 🔲 |
-| GET | `/libros/{id}` | `libros.gestionar` | Un libro | 🔲 |
-| PATCH | `/libros/{id}` | `libros.gestionar` | Modifica los datos de un libro | 🔲 |
-| DELETE | `/libros/{id}` | `libros.gestionar` | Baja lógica | 🔲 |
-| POST | `/libros/{id}/portada` | `libros.gestionar` | Sube o reemplaza la portada | 🔲 |
-| DELETE | `/libros/{id}/portada` | `libros.gestionar` | Quita la portada | 🔲 |
-| GET | `/libros/{id}/ejemplares` | `libros.gestionar` | Ejemplares de un libro | 🔲 |
-| POST | `/libros/{id}/ejemplares` | `libros.gestionar` | Agrega un ejemplar | 🔲 |
-| PATCH | `/ejemplares/{id}` | `libros.gestionar` | Modifica la observación de un ejemplar | 🔲 |
-| DELETE | `/ejemplares/{id}` | `libros.gestionar` | Baja lógica de un ejemplar | 🔲 |
+| GET | `/libros` | `libros.gestionar` | Libros activos, con búsqueda | ✅ |
+| POST | `/libros` | `libros.gestionar` | Registra un libro con sus ejemplares | ✅ |
+| GET | `/libros/{id}` | `libros.gestionar` | Un libro | ✅ |
+| PATCH | `/libros/{id}` | `libros.gestionar` | Modifica los datos de un libro | ✅ |
+| DELETE | `/libros/{id}` | `libros.gestionar` | Baja lógica | ✅ |
+| POST | `/libros/{id}/portada` | `libros.gestionar` | Sube o reemplaza la portada | ✅ |
+| DELETE | `/libros/{id}/portada` | `libros.gestionar` | Quita la portada | ✅ |
+| GET | `/libros/{id}/ejemplares` | `libros.gestionar` | Ejemplares de un libro | ✅ |
+| POST | `/libros/{id}/ejemplares` | `libros.gestionar` | Agrega un ejemplar | ✅ |
+| PATCH | `/ejemplares/{id}` | `libros.gestionar` | Modifica la observación de un ejemplar | ✅ |
+| DELETE | `/ejemplares/{id}` | `libros.gestionar` | Baja lógica de un ejemplar | ✅ |
 
-### 7.1. `GET /libros`
+### 7.1. `GET /libros` ✅
 
 `buscar` (título, autor o ISBN), `page`, `por_pagina`. Paginado de `Libro`.
 
-### 7.2. `POST /libros` (`multipart/form-data`)
+### 7.2. `POST /libros` (`multipart/form-data`) ✅
 
 | Campo | Reglas |
 |---|---|
@@ -454,29 +454,35 @@ catálogo oculta, como los ejemplares de cada libro, y los modifican.
 | `destacado` | Booleano |
 | `portada` | Opcional; JPG, PNG o WEBP, máx. 2 MB. Se verifica que sea una imagen; SVG se rechaza |
 
-`201` → `{ "data": Libro }` · `422`
+`201` → `{ "data": Libro, "meta": { "isbn_existente": false, "ejemplares_agregados": 3 } }` · `422`
 
-### 7.3. `PATCH /libros/{id}` (JSON)
+El ISBN no es único en el alta, igual que en el mostrador y en el legacy: si ya existe, no se crea
+otro libro sino que se suman `cantidad_ejemplares` ejemplares al existente, sin cambiar sus datos ni
+su portada. Entonces responde `200` con ese libro y `meta.isbn_existente: true`.
 
-Los campos de 7.2 salvo `cantidad_ejemplares` y `portada`, todos opcionales. `200` → `Libro`.
+### 7.3. `PATCH /libros/{id}` (JSON) ✅
 
-### 7.4. `DELETE /libros/{id}`
+Los campos de 7.2 salvo `cantidad_ejemplares` y `portada`, todos opcionales: sólo cambian los que
+llegan. Al editar, el ISBN no puede coincidir con el de otro libro. `200` → `Libro` · `422`.
+
+### 7.4. `DELETE /libros/{id}` ✅
 
 Cuerpo: `{ "motivo": "…" }` (obligatorio, máx. 1000). `204`. `409 regla_negocio` si tiene
-ejemplares prestados o reservados.
+ejemplares prestados o reservados, o si ya estaba dado de baja.
 
-### 7.5. `POST /libros/{id}/portada` y `DELETE /libros/{id}/portada`
+### 7.5. `POST /libros/{id}/portada` y `DELETE /libros/{id}/portada` ✅
 
 `POST` con el campo `portada` (mismas reglas que 7.2) → `200` con el `Libro`. `DELETE` → `204`.
 
-### 7.6. Ejemplares
+### 7.6. Ejemplares ✅
 
 - `GET /libros/{id}/ejemplares?estado=disponible`: ejemplares activos del libro; `estado` filtra
   por `disponible`, `prestado`, `reservado` o `en_sala`. Lista de `Ejemplar`, sin paginar.
 - `POST /libros/{id}/ejemplares` → `{ "codigo_ejemplar": "…", "observacion": "…" }`. Los dos son
   obligatorios; el código, máx. 50 y único, y la observación, máx. 1000. `201` → `Ejemplar`.
 - `PATCH /ejemplares/{id}` → `{ "observacion": "…" }`. `200` → `Ejemplar`.
-- `DELETE /ejemplares/{id}` → `{ "motivo": "…" }`. `204`. `409` si está prestado o reservado.
+- `DELETE /ejemplares/{id}` → `{ "motivo": "…" }`. `204`. `409` si está prestado o reservado, o si ya
+  estaba dado de baja. El alta y la baja actualizan `total_ejemplares` del libro.
 
 ---
 
@@ -773,12 +779,12 @@ solicitud.
 `descripcion_breve`, `portada_url`, `es_novedad`, `destacado` y `disponible`. En el detalle se
 agrega `descripcion`.
 
-### Libro 🔲
+### Libro ✅
 
 El libro para la gestión: los campos de `LibroPublico` y `descripcion`, más
 `total_ejemplares` y `ejemplares_disponibles`.
 
-### Ejemplar 🔲
+### Ejemplar ✅
 
 `id_ejemplar`, `id_libro`, `codigo_ejemplar`, `estado` (`disponible` | `prestado` | `reservado` |
 `en_sala`) y `observacion`.

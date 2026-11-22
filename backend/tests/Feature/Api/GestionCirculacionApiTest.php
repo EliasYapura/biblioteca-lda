@@ -11,7 +11,6 @@ use App\Models\SolicitudRenovacion;
 use App\Models\Usuario;
 use App\Services\SolicitudRenovacionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**

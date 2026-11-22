@@ -227,6 +227,21 @@ class Libro extends Model
     }
 
     /**
+     * Agrega un ejemplar con su código y observación, y actualiza la cantidad del libro.
+     *
+     * @param  array{codigo_ejemplar: string, observacion: string}  $datos
+     */
+    public function agregarEjemplar(array $datos): Ejemplar
+    {
+        return DB::transaction(function () use ($datos) {
+            $ejemplar = $this->ejemplares()->create($datos);
+            $this->sincronizarCantidad();
+
+            return $ejemplar;
+        });
+    }
+
+    /**
      * cantidad_ejemplares = ejemplares activos (legacy: Ejemplar::actualizarCantidadEnLibro).
      */
     public function sincronizarCantidad(): void
@@ -261,6 +276,11 @@ class Libro extends Model
 
     public function darDeBaja(int $idUsuario, string $motivo): void
     {
+        // Una segunda baja duplicaría el registro de auditoría.
+        if (! $this->activo) {
+            throw ReglaNegocioException::con('El libro ya está dado de baja.');
+        }
+
         if ($this->tieneEjemplaresPrestadosOReservados()) {
             throw ReglaNegocioException::con('No se puede dar de baja el libro porque tiene ejemplares prestados o reservados.');
         }
