@@ -25,7 +25,8 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
  */
 class PrestamoController extends Controller
 {
-    private const RELACIONES = ['ejemplar.libro', 'ultimaSolicitud', 'socio'];
+    /** Lo que necesita PrestamoResource. También lo usa el panel. */
+    public const RELACIONES = ['ejemplar.libro', 'ultimaSolicitud', 'socio'];
 
     public function __construct(private PrestamoService $prestamos) {}
 

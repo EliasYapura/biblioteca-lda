@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\ReglaNegocioException;
 use App\Http\Requests\CambiarPasswordRequest;
 use App\Http\Requests\StoreUsuarioRequest;
 use App\Http\Requests\UpdateUsuarioRequest;
@@ -10,7 +11,6 @@ use App\Models\Usuario;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
 
 /**
@@ -41,14 +41,7 @@ class UsuarioController extends Controller
 
     public function store(StoreUsuarioRequest $request): RedirectResponse
     {
-        $datos = $request->validated();
-
-        Usuario::create([
-            'nombre_usuario' => $datos['nombre_usuario'],
-            'password_hash' => Hash::make($datos['password']),
-            'rol' => $datos['rol'],
-            'id_socio' => $datos['rol'] === Usuario::ROL_SOCIO ? $datos['id_socio'] : null,
-        ]);
+        Usuario::registrar($request->validated());
 
         return redirect()->route('usuarios.index')->with('success', 'Usuario creado exitosamente.');
     }
@@ -70,25 +63,10 @@ class UsuarioController extends Controller
 
     public function update(UpdateUsuarioRequest $request, Usuario $usuario): RedirectResponse
     {
-        $datos = $request->validated();
-
-        if ($usuario->is($request->user()) && $datos['rol'] !== Usuario::ROL_ADMINISTRADOR) {
-            return back()->withInput()->with('error', 'Un administrador no puede quitarse a sí mismo ese rol.');
-        }
-
-        $seVinculaAOtroSocio = $usuario->esSocio()
-            && ($datos['rol'] !== Usuario::ROL_SOCIO || (int) $datos['id_socio'] !== $usuario->id_socio);
-
-        $usuario->update([
-            'nombre_usuario' => $datos['nombre_usuario'],
-            'rol' => $datos['rol'],
-            'id_socio' => $datos['rol'] === Usuario::ROL_SOCIO ? $datos['id_socio'] : null,
-        ]);
-
-        // Si deja de ser socio o pasa a otra ficha, las sesiones abiertas en la
-        // aplicación no pueden seguir mostrando los datos de la ficha anterior.
-        if ($seVinculaAOtroSocio) {
-            $usuario->cerrarSesiones();
+        try {
+            $usuario->modificar($request->validated(), $request->user());
+        } catch (ReglaNegocioException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
         }
 
         return redirect()->route('usuarios.index')->with('success', 'Usuario actualizado exitosamente.');
@@ -101,29 +79,30 @@ class UsuarioController extends Controller
 
     public function updatePassword(CambiarPasswordRequest $request, Usuario $usuario): RedirectResponse
     {
-        $usuario->forceFill(['password_hash' => Hash::make($request->validated('password'))])->save();
-
-        // Una contraseña nueva cierra las sesiones de la aplicación abiertas con la anterior.
-        $usuario->cerrarSesiones();
+        // Una contraseña nueva cierra las sesiones abiertas con la anterior.
+        $usuario->cambiarPassword($request->validated('password'));
 
         return redirect()->route('usuarios.index')->with('success', "Contraseña de \"{$usuario->nombre_usuario}\" actualizada.");
     }
 
     public function darDeBaja(Request $request, Usuario $usuario): RedirectResponse
     {
-        if ($usuario->is($request->user())) {
-            return back()->with('error', 'No es posible dar de baja el usuario con el que se ingresó.');
+        try {
+            $usuario->darDeBaja($request->user());
+        } catch (ReglaNegocioException $e) {
+            return back()->with('error', $e->getMessage());
         }
-
-        $usuario->forceFill(['activo' => false])->save();
-        $usuario->cerrarSesiones();
 
         return redirect()->route('usuarios.index')->with('success', "Usuario \"{$usuario->nombre_usuario}\" dado de baja.");
     }
 
     public function reactivar(Usuario $usuario): RedirectResponse
     {
-        $usuario->forceFill(['activo' => true])->save();
+        try {
+            $usuario->reactivar();
+        } catch (ReglaNegocioException $e) {
+            return back()->with('error', $e->getMessage());
+        }
 
         return redirect()->route('usuarios.index')->with('success', "Usuario \"{$usuario->nombre_usuario}\" reactivado.");
     }

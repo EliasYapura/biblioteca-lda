@@ -22,6 +22,11 @@ class UsuarioResource extends JsonResource
             'id_socio' => $this->id_socio,
             'activo' => (bool) $this->activo,
             'fecha_creacion' => $this->fecha_creacion?->toIso8601String(),
+            // Sólo en la gestión de usuarios, que muestra a quién pertenece cada cuenta.
+            'socio' => $this->when(
+                $request->routeIs('api.usuarios.*'),
+                fn () => $this->socio ? new SocioResumenResource($this->socio) : null,
+            ),
         ];
     }
 }

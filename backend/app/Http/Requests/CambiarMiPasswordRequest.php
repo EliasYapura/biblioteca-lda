@@ -5,7 +5,8 @@ namespace App\Http\Requests;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * Cambio de la propia contraseña desde el portal del socio (exige la contraseña actual).
+ * Cambio de la propia contraseña del socio, desde el portal o por la API
+ * (PUT /api/v1/cuenta/password). Exige la contraseña actual.
  */
 class CambiarMiPasswordRequest extends FormRequest
 {

@@ -17,7 +17,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -53,10 +52,8 @@ class PortalSocioController extends Controller
 
     public function updatePassword(CambiarMiPasswordRequest $request): RedirectResponse
     {
-        $request->user()->forceFill(['password_hash' => Hash::make($request->validated('password'))])->save();
-
         // Una contraseña nueva cierra las sesiones de la aplicación abiertas con la anterior.
-        $request->user()->cerrarSesiones();
+        $request->user()->cambiarPassword($request->validated('password'));
 
         return redirect()->route('portal.perfil')->with('success', 'La contraseña fue actualizada correctamente.');
     }

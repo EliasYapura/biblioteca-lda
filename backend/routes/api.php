@@ -2,15 +2,18 @@
 
 use App\Http\Controllers\Api\CatalogoController;
 use App\Http\Controllers\Api\CirculacionController;
+use App\Http\Controllers\Api\ConfiguracionController;
 use App\Http\Controllers\Api\CuentaController;
 use App\Http\Controllers\Api\EjemplarController;
 use App\Http\Controllers\Api\LibroController;
+use App\Http\Controllers\Api\PanelController;
 use App\Http\Controllers\Api\PrestamoController;
 use App\Http\Controllers\Api\RegistroController;
 use App\Http\Controllers\Api\ReservaController;
 use App\Http\Controllers\Api\SesionController;
 use App\Http\Controllers\Api\SocioController;
 use App\Http\Controllers\Api\SolicitudRenovacionController;
+use App\Http\Controllers\Api\UsuarioController;
 use App\Models\Prestamo;
 use App\Models\Reserva;
 use App\Models\Socio;
@@ -69,8 +72,36 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('catalogo/circulacion', [CirculacionController::class, 'index'])->name('api.circulacion.index');
     });
 
-    Route::get('cuenta', [CuentaController::class, 'show'])
-        ->middleware('can:'.Permiso::CUENTA_PROPIA)->name('api.cuenta.show');
+    Route::prefix('cuenta')->name('api.cuenta.')->controller(CuentaController::class)
+        ->middleware('can:'.Permiso::CUENTA_PROPIA)->group(function () {
+            Route::get('/', 'show')->name('show');
+            Route::put('password', 'password')->name('password');
+            Route::get('dni/{lado}', 'dni')->whereIn('lado', Socio::LADOS_DNI)->name('dni');
+        });
+
+    Route::get('panel', PanelController::class)
+        ->middleware('can:'.Permiso::PANEL_CONSULTAR)->name('api.panel');
+
+    // ------------------------------------
+    // Usuarios y configuración — administrador
+    // ------------------------------------
+    Route::prefix('usuarios')->name('api.usuarios.')->controller(UsuarioController::class)
+        ->middleware('can:'.Permiso::USUARIOS_GESTIONAR)->whereNumber('usuario')
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::get('{usuario}', 'show')->name('show');
+            Route::patch('{usuario}', 'update')->name('update');
+            Route::delete('{usuario}', 'destroy')->name('destroy');
+            Route::post('{usuario}/reactivacion', 'reactivacion')->name('reactivacion');
+            Route::put('{usuario}/password', 'password')->name('password');
+        });
+
+    Route::prefix('configuracion')->name('api.configuracion.')->controller(ConfiguracionController::class)
+        ->middleware('can:'.Permiso::CONFIGURACION_GESTIONAR)->group(function () {
+            Route::get('/', 'show')->name('show');
+            Route::patch('/', 'update')->name('update');
+        });
 
     // ------------------------------------
     // Socios y sanciones — personal

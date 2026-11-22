@@ -219,8 +219,8 @@ rol, pero se queda sin permisos.
 | GET | `/sesiones/actual` | Autenticado | Usuario de la sesión y sus permisos | ✅ |
 | DELETE | `/sesiones/actual` | Autenticado | Cierra la sesión de este acceso | ✅ |
 | GET | `/cuenta` | `cuenta.propia` | Ficha del socio y estado de su cuenta | ✅ |
-| PUT | `/cuenta/password` | `cuenta.propia` | Cambia la propia contraseña | 🔲 |
-| GET | `/cuenta/dni/{lado}` | `cuenta.propia` | Imagen del propio DNI | 🔲 |
+| PUT | `/cuenta/password` | `cuenta.propia` | Cambia la propia contraseña | ✅ |
+| GET | `/cuenta/dni/{lado}` | `cuenta.propia` | Imagen del propio DNI | ✅ |
 
 ### 4.1. `POST /registro/verificacion` ✅
 
@@ -308,7 +308,7 @@ Revoca el token con el que se hizo el pedido; las sesiones de otros accesos sigu
 `200` → `{ "data": { "usuario": Usuario, "socio": Socio } }`. Lo usan la aplicación y el portal web
 del socio, que también muestra con él el estado de la cuenta.
 
-### 4.7. `PUT /cuenta/password` 🔲
+### 4.7. `PUT /cuenta/password` ✅
 
 | Campo | Reglas |
 |---|---|
@@ -320,7 +320,7 @@ del socio, que también muestra con él el estado de la cuenta.
 `422 validacion` si la contraseña actual no coincide (en `errores.password_actual`). Hoy lo usa el
 portal web; deja disponible para la aplicación el cambio de contraseña pendiente de la etapa 2.
 
-### 4.8. `GET /cuenta/dni/{lado}` 🔲
+### 4.8. `GET /cuenta/dni/{lado}` ✅
 
 `lado`: `frente` o `dorso`. Devuelve la imagen JPG con `Cache-Control: private, no-store`.
 `404` si no está cargada. El navegador la pide con `fetch` y el token, y la muestra como blob:
@@ -332,7 +332,7 @@ una etiqueta `<img>` no puede enviar el encabezado `Authorization`.
 
 | Método | Ruta | Permiso | Descripción | Estado |
 |---|---|---|---|---|
-| GET | `/panel` | `panel.consultar` | Indicadores del personal | 🔲 |
+| GET | `/panel` | `panel.consultar` | Indicadores del personal | ✅ |
 
 ```json
 {
@@ -708,34 +708,37 @@ socio tiene préstamos vencidos en ese momento, la reserva se cancela y se infor
 
 | Método | Ruta | Permiso | Descripción | Estado |
 |---|---|---|---|---|
-| GET | `/usuarios` | `usuarios.gestionar` | Usuarios, con búsqueda | 🔲 |
-| POST | `/usuarios` | `usuarios.gestionar` | Crea un usuario | 🔲 |
-| GET | `/usuarios/{id}` | `usuarios.gestionar` | Un usuario | 🔲 |
-| PATCH | `/usuarios/{id}` | `usuarios.gestionar` | Modifica nombre, rol o socio vinculado | 🔲 |
-| DELETE | `/usuarios/{id}` | `usuarios.gestionar` | Baja lógica | 🔲 |
-| POST | `/usuarios/{id}/reactivacion` | `usuarios.gestionar` | Reactiva un usuario dado de baja | 🔲 |
-| PUT | `/usuarios/{id}/password` | `usuarios.gestionar` | Asigna una contraseña nueva | 🔲 |
-| GET | `/configuracion` | `configuracion.gestionar` | Plazos configurables | 🔲 |
-| PATCH | `/configuracion` | `configuracion.gestionar` | Modifica los plazos | 🔲 |
+| GET | `/usuarios` | `usuarios.gestionar` | Usuarios, con búsqueda | ✅ |
+| POST | `/usuarios` | `usuarios.gestionar` | Crea un usuario | ✅ |
+| GET | `/usuarios/{id}` | `usuarios.gestionar` | Un usuario | ✅ |
+| PATCH | `/usuarios/{id}` | `usuarios.gestionar` | Modifica nombre, rol o socio vinculado | ✅ |
+| DELETE | `/usuarios/{id}` | `usuarios.gestionar` | Baja lógica | ✅ |
+| POST | `/usuarios/{id}/reactivacion` | `usuarios.gestionar` | Reactiva un usuario dado de baja | ✅ |
+| PUT | `/usuarios/{id}/password` | `usuarios.gestionar` | Asigna una contraseña nueva | ✅ |
+| GET | `/configuracion` | `configuracion.gestionar` | Plazos configurables | ✅ |
+| PATCH | `/configuracion` | `configuracion.gestionar` | Modifica los plazos | ✅ |
 
-### 11.1. Usuarios
+### 11.1. Usuarios ✅
 
 - `GET /usuarios`: `buscar` (nombre de usuario), `page`, `por_pagina`. Incluye los dados de baja.
 - `POST /usuarios` → `nombre_usuario` (obligatorio, máx. 50, único), `password` (mín. 6) y su
   confirmación, `rol` (`administrador`, `operador` o `socio`) e `id_socio` (obligatorio si el rol
   es `socio`, un socio activo sin otro usuario). `201` → `Usuario`.
-- `PATCH /usuarios/{id}` → `nombre_usuario`, `rol`, `id_socio`. `200` → `Usuario`. `409` si un
+- `PATCH /usuarios/{id}` → `nombre_usuario`, `rol`, `id_socio`. `200` → `Usuario`. Todos opcionales:
+  sólo cambian los que llegan. Si pasa a `socio` sin `id_socio`, conserva el socio que ya tenía
+  vinculado; si no tenía ninguno, `422`. Al personal no le queda socio vinculado. `409` si un
   administrador intenta quitarse a sí mismo ese rol. Si cambia el rol o el socio vinculado, se
   revocan los tokens del usuario.
-- `DELETE /usuarios/{id}`: sin cuerpo. `204` y revoca sus tokens. `409` sobre el propio usuario.
+- `DELETE /usuarios/{id}`: sin cuerpo. `204` y revoca sus tokens. `409` sobre el propio usuario o
+  sobre uno ya dado de baja.
 - `POST /usuarios/{id}/reactivacion` → `200` con el `Usuario`. `409` si ya está activo.
 - `PUT /usuarios/{id}/password` → `password` y `password_confirmation`. `204` y revoca todos sus
   tokens.
 
-### 11.2. Configuración
+### 11.2. Configuración ✅
 
 `GET /configuracion` → `{ "data": { "suspension_dias": 15, "novedad_dias": 30 } }`.
-`PATCH /configuracion` con uno o los dos valores: `suspension_dias` entre 1 y 365,
+`PATCH /configuracion` con uno o los dos valores (sin ninguno, `422`): `suspension_dias` entre 1 y 365,
 `novedad_dias` entre 1 y 365. `200` con la configuración. Las suspensiones en curso conservan su
 fecha de fin.
 
@@ -746,7 +749,8 @@ fecha de fin.
 ### Usuario ✅
 
 `id_usuario`, `nombre_usuario`, `rol` (`administrador` | `operador` | `socio`), `id_socio` (null
-para el personal), `activo` (bool) y `fecha_creacion`. Nunca incluye el hash de la contraseña.
+para el personal), `activo` (bool) y `fecha_creacion`. Nunca incluye el hash de la contraseña. En la gestión de
+usuarios (11.1) agrega `socio` (SocioResumen o null), para mostrar a quién pertenece la cuenta.
 
 ### Socio ✅
 
