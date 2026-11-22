@@ -2,14 +2,22 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\LoginRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 /**
- * Reemplaza el bloque de login/logout de utils/auth.php.
+ * Página de ingreso de la interfaz web.
+ *
+ * El ingreso se hace por la API (POST /api/v1/sesiones), desde el navegador: la página
+ * guarda el token en sessionStorage (resources/js/api/sesion.js).
+ *
+ * PUENTE TRANSITORIO (etapa 3, hito 6): mientras haya páginas que todavía no obtienen sus
+ * datos de la API, el navegador abre también la sesión de Laravel con el token recién
+ * obtenido (puente) y la cierra al salir (destroy). Se quitan las dos acciones cuando la
+ * última página pase a la API.
  */
 class AuthController extends Controller
 {
@@ -18,28 +26,21 @@ class AuthController extends Controller
         return view('auth.login');
     }
 
-    public function store(LoginRequest $request): RedirectResponse
+    /**
+     * POST /login/puente — abre la sesión de Laravel del usuario del token, sin volver a
+     * enviar la contraseña.
+     */
+    public function puente(Request $request): Response
     {
-        $credenciales = $request->validated();
-
-        // Igual que el legacy: solo usuarios activos pueden ingresar.
-        $credenciales['activo'] = true;
-
-        if (! Auth::attempt($credenciales)) {
-            // Mensaje genérico: no revela si el usuario existe (el legacy sí lo hacía).
-            return back()
-                ->withErrors(['nombre_usuario' => 'Usuario o contraseña incorrectos, o usuario inactivo.'])
-                ->onlyInput('nombre_usuario');
-        }
-
+        Auth::guard('web')->login($request->user());
         $request->session()->regenerate();
 
-        return redirect()->intended(route('dashboard'));
+        return response()->noContent();
     }
 
     public function destroy(Request $request): RedirectResponse
     {
-        Auth::logout();
+        Auth::guard('web')->logout();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

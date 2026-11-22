@@ -347,8 +347,10 @@ una etiqueta `<img>` no puede enviar el encabezado `Authorization`.
 }
 ```
 
-`vencen_hoy` trae hasta 5 préstamos. `solicitudes_pendientes` alimenta el contador del menú. El
-panel del socio no tiene endpoint propio: sale de `GET /cuenta`.
+`vencen_hoy` trae hasta 5 préstamos. El contador del menú, que aparece en todas las páginas, no
+usa este endpoint sino `GET /solicitudes-renovacion?estado=pendiente&por_pagina=1` (`meta.total`):
+es una sola consulta en vez de todos los indicadores. El panel del socio no tiene endpoint propio:
+sale de `GET /cuenta`.
 
 ---
 

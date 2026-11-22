@@ -6,10 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Inicio') - Biblioteca</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/js/paginas/marco.js'])
 </head>
 
-<body>
+{{-- data-permiso: el permiso que pide la página. Sin él, resources/js/paginas/marco.js vuelve al inicio. --}}
+<body @hasSection('permiso') data-permiso="@yield('permiso')" @endif>
     <div class="container-fluid">
         <div class="row">
             @include('partials.sidebar')
@@ -22,6 +23,7 @@
                     </div>
                 </div>
 
+                <div id="avisos"></div>
                 @include('partials.alertas')
 
                 @yield('content')

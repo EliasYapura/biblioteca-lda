@@ -19,12 +19,15 @@ use Illuminate\Support\Facades\Route;
 // ====================================
 // AUTENTICACIÓN
 // ====================================
-Route::middleware('guest')->group(function () {
-    Route::get('/login', [AuthController::class, 'create'])->name('login');
-    Route::post('/login', [AuthController::class, 'store'])
-        ->middleware('throttle:5,1')
-        ->name('login.store');
-});
+// El ingreso es por la API (POST /api/v1/sesiones). La página se muestra siempre, aunque
+// haya una sesión abierta: el token vive en la pestaña, y una pestaña nueva no lo tiene.
+Route::get('/login', [AuthController::class, 'create'])->name('login');
+
+// PUENTE TRANSITORIO (ver AuthController): abre y cierra la sesión de Laravel que todavía
+// usan las páginas que no pasaron a la API.
+Route::post('/login/puente', [AuthController::class, 'puente'])
+    ->middleware(['auth:sanctum', 'throttle:10,1'])
+    ->name('login.puente');
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'destroy'])->name('logout');

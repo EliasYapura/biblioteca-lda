@@ -69,7 +69,9 @@ php artisan serve        # http://127.0.0.1:8000
 npm run dev              # assets con recarga en caliente
 ```
 
-O bien compilar los assets una vez (`npm run build`) y usar solo `php artisan serve`.
+O bien compilar los assets una vez (`npm run build`) y usar solo `php artisan serve`. La interfaz
+web obtiene sus datos de la API con JavaScript (`resources/js/`): sin los assets compilados no se
+puede ingresar, y cada cambio en esos archivos necesita volver a compilarlos.
 
 El sistema original (`../legacy/`) sigue funcionando en paralelo vía Apache/XAMPP, con su propia
 base `biblioteca_final`.
