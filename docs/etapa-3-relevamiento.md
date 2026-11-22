@@ -7,8 +7,11 @@ están en la entrega final de la etapa 2 (etiqueta `etapa-2`). Para cada una se 
 controlador actuales, los datos de entrada y salida, el permiso requerido, la interfaz que la usa
 y la adaptación necesaria para exponerla mediante la API (consigna de la etapa 3, punto 2).
 
-Los endpoints de la columna **API** son una propuesta: los recursos, contratos y permisos se
-definen en el hito siguiente. La columna **Estado** sirve también de tabla de seguimiento.
+Los endpoints de la columna **API** fueron la propuesta inicial. Los recursos, contratos y
+permisos definitivos están en [`api-contrato.md`](api-contrato.md), que también resuelve las
+cuestiones de la sección 5; donde difieren (por ejemplo, los informes pasan a ser filtros de
+`/prestamos` y `/reservas`, y la baja de usuarios es un `DELETE`), vale el contrato. La columna
+**Estado** sirve también de tabla de seguimiento.
 
 ## 1. Situación de partida
 
