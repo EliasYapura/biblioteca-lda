@@ -45,10 +45,24 @@ export function rellenar(raiz, datos, calculados = {}) {
  * @param {HTMLElement} contenedor
  * @param {HTMLTemplateElement} plantilla
  * @param {object[]} elementos
- * @param {Record<string, (datos: object) => string>} [calculados]
+ * @param {object} [opciones]
+ * @param {Record<string, (datos: object) => string>} [opciones.calculados]
+ * @param {(copia: DocumentFragment, datos: object) => void} [opciones.ajustar]  Para lo que
+ *        no es texto: clases según el estado, botones que se muestran u ocultan, etc.
  */
-export function listar(contenedor, plantilla, elementos, calculados = {}) {
-    contenedor.replaceChildren(...elementos.map((datos) => rellenar(plantilla.content.cloneNode(true), datos, calculados)));
+export function listar(contenedor, plantilla, elementos, { calculados = {}, ajustar } = {}) {
+    contenedor.replaceChildren(...elementos.map((datos) => {
+        const copia = rellenar(plantilla.content.cloneNode(true), datos, calculados);
+        ajustar?.(copia, datos);
+        return copia;
+    }));
+}
+
+/**
+ * Agrega una o más clases separadas por espacios, p. ej. clases(el, 'bg-warning text-dark').
+ */
+export function clases(el, lista) {
+    el.classList.add(...lista.split(' ').filter(Boolean));
 }
 
 /**

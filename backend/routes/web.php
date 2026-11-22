@@ -10,7 +10,6 @@ use App\Http\Controllers\LibroController;
 use App\Http\Controllers\PortalSocioController;
 use App\Http\Controllers\PrestamoController;
 use App\Http\Controllers\ReservaController;
-use App\Http\Controllers\SancionController;
 use App\Http\Controllers\SocioController;
 use App\Http\Controllers\SolicitudRenovacionController;
 use App\Http\Controllers\UsuarioController;
@@ -38,13 +37,11 @@ Route::middleware('auth')->group(function () {
     // ADMINISTRADOR Y OPERADOR
     // ====================================
     Route::middleware('can:gestionar-biblioteca')->group(function () {
-        // Socios (+ gestión de sanciones)
-        Route::resource('socios', SocioController::class);
-        Route::get('socios/{socio}/dni/{lado}', [SocioController::class, 'imagenDni'])
-            ->whereIn('lado', ['frente', 'dorso'])
-            ->name('socios.dni');
-        Route::delete('socios/{socio}/sancion', [SancionController::class, 'destroy'])
-            ->name('socios.sancion.destroy');
+        // Socios (+ gestión de sanciones): sólo las páginas. Los datos, las imágenes del
+        // DNI y las operaciones van por la API (/api/v1/socios).
+        Route::resource('socios', SocioController::class)
+            ->only(['index', 'create', 'show', 'edit'])
+            ->whereNumber('socio');
 
         // Libros y ejemplares
         Route::resource('libros', LibroController::class);

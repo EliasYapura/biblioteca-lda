@@ -63,7 +63,15 @@ export function mostrarError(error, formulario) {
         return;
     }
 
-    mostrarAviso(error.message, error.estado === 409 ? 'warning' : 'danger', error.motivos);
+    const tipo = error.estado === 409 ? 'warning' : 'danger';
+
+    // El mensaje de una regla de negocio es su primer motivo: con uno solo alcanza con el
+    // mensaje, y con varios se listan todos, como el aviso que mostraba el mostrador.
+    if (error.motivos.length > 1) {
+        mostrarAviso('No se pudo completar la operación:', tipo, error.motivos);
+    } else {
+        mostrarAviso(error.message, tipo);
+    }
 }
 
 /**

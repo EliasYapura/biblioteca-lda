@@ -1,6 +1,11 @@
 @extends('layouts.app')
 
 @section('title', 'Nuevo Socio')
+@section('permiso', 'socios.gestionar')
+
+@push('scripts')
+    @vite('resources/js/paginas/socios/formulario.js')
+@endpush
 
 @section('actions')
     <a href="{{ route('socios.index') }}" class="btn btn-secondary">
@@ -14,10 +19,9 @@
             <h5 class="mb-0">Datos del Socio</h5>
         </div>
         <div class="card-body">
-            <form method="POST" action="{{ route('socios.store') }}" enctype="multipart/form-data">
-                @csrf
-
-                @include('socios._form')
+            {{-- Se envía a POST /api/v1/socios (multipart), con las dos imágenes del DNI. --}}
+            <form id="form-socio" novalidate>
+                @include('socios._form', ['esEdicion' => false])
 
                 <div class="mt-4">
                     <button type="submit" class="btn btn-primary">

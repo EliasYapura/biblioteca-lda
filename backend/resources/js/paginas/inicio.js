@@ -31,8 +31,10 @@ async function cargarPanelDelPersonal() {
         rellenar(seccion.querySelector('.row'), data);
 
         listar(vencenHoy.querySelector('[data-lista]'), document.getElementById('fila-vence-hoy'), data.vencen_hoy, {
-            hora: (prestamo) => hora(prestamo.fecha_vencimiento),
-            socio: (prestamo) => nombreCompleto(prestamo.socio),
+            calculados: {
+                hora: (prestamo) => hora(prestamo.fecha_vencimiento),
+                socio: (prestamo) => nombreCompleto(prestamo.socio),
+            },
         });
         mostrarEstado(vencenHoy, data.vencen_hoy.length > 0 ? 'datos' : 'vacio');
     } catch (error) {

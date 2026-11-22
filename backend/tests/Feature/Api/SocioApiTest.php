@@ -62,6 +62,28 @@ class SocioApiTest extends TestCase
             ->assertJsonValidationErrors(['dni', 'dni_frente', 'dni_dorso'], 'errores');
     }
 
+    public function test_el_dni_tiene_ocho_digitos_y_las_imagenes_son_jpg_de_hasta_5_mb(): void
+    {
+        $this->comoPersonal()->post('/api/v1/socios', $this->datos([
+            'dni' => '1234567',
+            'dni_frente' => UploadedFile::fake()->create('frente.png', 200, 'image/png'),
+            'dni_dorso' => UploadedFile::fake()->create('dorso.jpg', 6000, 'image/jpeg'),
+        ]), ['Accept' => 'application/json'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['dni', 'dni_frente', 'dni_dorso'], 'errores');
+
+        $this->assertDatabaseCount('socios', 0);
+    }
+
+    public function test_la_edicion_conserva_el_mismo_dni(): void
+    {
+        $socio = Socio::factory()->create(['dni' => '40123456']);
+
+        $this->comoPersonal()->patchJson("/api/v1/socios/{$socio->id_socio}", ['dni' => '40123456', 'apellido' => 'Modificado'])
+            ->assertOk()
+            ->assertJsonPath('data.apellido', 'Modificado');
+    }
+
     public function test_la_ficha_trae_el_estado_y_el_historial_de_sanciones(): void
     {
         $socio = Socio::factory()->sancionado()->create();
@@ -161,6 +183,31 @@ class SocioApiTest extends TestCase
 
         $this->deleteJson("/api/v1/socios/{$socio->id_socio}/sancion", ['motivo' => 'Otra vez sin sanción'])
             ->assertStatus(409);
+    }
+
+    public function test_el_administrador_tambien_levanta_sanciones_y_el_motivo_es_obligatorio(): void
+    {
+        $socio = Socio::factory()->sancionado()->create();
+        $this->como(Usuario::factory()->administrador()->create());
+
+        $this->deleteJson("/api/v1/socios/{$socio->id_socio}/sancion", ['motivo' => ''])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['motivo'], 'errores');
+        $this->assertDatabaseCount('auditoria_sanciones', 0);
+
+        $this->deleteJson("/api/v1/socios/{$socio->id_socio}/sancion", ['motivo' => 'Revisión del caso'])->assertOk();
+        $this->assertFalse($socio->fresh()->sancionado);
+    }
+
+    public function test_un_socio_no_levanta_su_propia_sancion(): void
+    {
+        $socio = Socio::factory()->sancionado()->create();
+
+        $this->como(Usuario::factory()->socio($socio)->create())
+            ->deleteJson("/api/v1/socios/{$socio->id_socio}/sancion", ['motivo' => 'Me la saco yo'])
+            ->assertForbidden();
+
+        $this->assertTrue($socio->fresh()->sancionado);
     }
 
     public function test_el_socio_no_gestiona_socios(): void
