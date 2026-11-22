@@ -484,21 +484,21 @@ ejemplares prestados o reservados.
 
 | Método | Ruta | Permiso | Descripción | Estado |
 |---|---|---|---|---|
-| GET | `/socios` | `socios.gestionar` | Socios activos, con búsqueda | 🔲 |
-| POST | `/socios` | `socios.gestionar` | Registra un socio con las imágenes del DNI | 🔲 |
-| GET | `/socios/{id}` | `socios.gestionar` | Ficha de un socio | 🔲 |
-| PATCH | `/socios/{id}` | `socios.gestionar` | Modifica los datos de un socio | 🔲 |
-| DELETE | `/socios/{id}` | `socios.gestionar` | Baja lógica | 🔲 |
-| POST | `/socios/{id}/dni` | `socios.gestionar` | Reemplaza una o las dos imágenes del DNI | 🔲 |
-| GET | `/socios/{id}/dni/{lado}` | `socios.gestionar` | Imagen del DNI | 🔲 |
-| DELETE | `/socios/{id}/sancion` | `socios.gestionar` | Levanta la sanción | 🔲 |
+| GET | `/socios` | `socios.gestionar` | Socios activos, con búsqueda | ✅ |
+| POST | `/socios` | `socios.gestionar` | Registra un socio con las imágenes del DNI | ✅ |
+| GET | `/socios/{id}` | `socios.gestionar` | Ficha de un socio | ✅ |
+| PATCH | `/socios/{id}` | `socios.gestionar` | Modifica los datos de un socio | ✅ |
+| DELETE | `/socios/{id}` | `socios.gestionar` | Baja lógica | ✅ |
+| POST | `/socios/{id}/dni` | `socios.gestionar` | Reemplaza una o las dos imágenes del DNI | ✅ |
+| GET | `/socios/{id}/dni/{lado}` | `socios.gestionar` | Imagen del DNI | ✅ |
+| DELETE | `/socios/{id}/sancion` | `socios.gestionar` | Levanta la sanción | ✅ |
 
-### 8.1. `GET /socios`
+### 8.1. `GET /socios` ✅
 
 `buscar` (apellido, nombres o DNI), `page`, `por_pagina`. Paginado de `Socio`. Con `buscar` y
 `por_pagina` chico es también la búsqueda de los formularios de préstamo y reserva.
 
-### 8.2. `POST /socios` (`multipart/form-data`)
+### 8.2. `POST /socios` (`multipart/form-data`) ✅
 
 | Campo | Reglas |
 |---|---|
@@ -515,7 +515,7 @@ ejemplares prestados o reservados.
 
 `201` → `Socio` · `422`
 
-### 8.3. `PATCH /socios/{id}` (JSON) y `POST /socios/{id}/dni`
+### 8.3. `PATCH /socios/{id}` (JSON) y `POST /socios/{id}/dni` ✅
 
 `PATCH` recibe los campos de 8.2 salvo las imágenes, todos opcionales. `200` → `Socio`.
 
@@ -523,15 +523,17 @@ Las imágenes van aparte porque PHP no interpreta `multipart/form-data` en `PATC
 `POST /socios/{id}/dni` recibe `dni_frente`, `dni_dorso` o los dos, con las reglas de 8.2, y
 reemplaza los que llegan. `200` → `Socio`.
 
-### 8.4. `DELETE /socios/{id}`
+### 8.4. `DELETE /socios/{id}` ✅
 
-`{ "motivo": "…" }` (obligatorio, máx. 1000). `204`. `409` si tiene préstamos activos.
+`{ "motivo": "…" }` (obligatorio, máx. 1000). `204`. `409` si tiene préstamos activos o si ya
+estaba dado de baja: una segunda baja duplicaría el registro de auditoría.
 
-### 8.5. `GET /socios/{id}/dni/{lado}`
+### 8.5. `GET /socios/{id}/dni/{lado}` ✅
 
-Igual que 4.8, para cualquier socio.
+La imagen JPG con `Cache-Control: private, no-store`, para cualquier socio. `404` si no está
+cargada. La página la pide con `fetch` y el token, y la muestra como blob.
 
-### 8.6. `DELETE /socios/{id}/sancion`
+### 8.6. `DELETE /socios/{id}/sancion` ✅
 
 `{ "motivo": "…" }` (obligatorio, de 5 a 1000). Levanta la sanción y la registra en la auditoría de
 sanciones.
@@ -740,7 +742,7 @@ fecha de fin.
 `id_usuario`, `nombre_usuario`, `rol` (`administrador` | `operador` | `socio`), `id_socio` (null
 para el personal), `activo` (bool) y `fecha_creacion`. Nunca incluye el hash de la contraseña.
 
-### Socio 🔄
+### Socio ✅
 
 | Campo | Tipo | |
 |---|---|---|
@@ -749,6 +751,7 @@ para el personal), `activo` (bool) y `fecha_creacion`. Nunca incluye el hash de 
 | `tipo` | string | `alumno` o `profesor` |
 | `carreras_o_materias` | string \| null | |
 | `fecha_alta` | datetime | |
+| `activo` | bool | `false` si la ficha se dio de baja |
 | `dni_cargado` | `{ "frente": bool, "dorso": bool }` | Sólo indica si están; las imágenes se piden aparte |
 | `estado_cuenta.sancionado` | bool | Sanción vigente |
 | `estado_cuenta.sanciones_acumuladas` | int | Contador guardado |
@@ -756,7 +759,8 @@ para el personal), `activo` (bool) y `fecha_creacion`. Nunca incluye el hash de 
 | `estado_cuenta.sanciones_para_suspender` | int | Tope que dispara la suspensión (3) |
 | `estado_cuenta.suspendido_hasta` | datetime \| null | Sólo si la suspensión está vigente |
 | `estado_cuenta.dias_de_suspension_restantes` | int | |
-| `estado_cuenta.resumen` | objeto | `nivel`, `titulo`, `detalle` y `puede_operar`: el mismo aviso que muestran la aplicación y el portal |
+| `estado_cuenta.resumen` | objeto | `nivel` (`danger`, `warning` o `success`), `titulo`, `detalle` y `puede_operar`: el mismo aviso que muestran la aplicación y el portal. No viene en el listado de socios: costaría una consulta por socio |
+| `historial_sanciones` | lista | Sólo en la ficha que pide el personal (`GET /socios/{id}` y las respuestas de 8.3 y 8.6): `fecha`, `accion` (`aplicada`, `levantada`, `suspension_aplicada`, `suspension_cumplida`), `motivo` y `usuario` |
 
 ### SocioResumen ✅
 

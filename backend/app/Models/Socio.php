@@ -9,7 +9,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class Socio extends Model
 {
@@ -20,6 +22,9 @@ class Socio extends Model
      * no se exponen públicamente: se sirven por un controlador a usuarios autorizados.
      */
     public const CARPETA_DNI = 'dni';
+
+    /** Lados del DNI que se guardan escaneados. */
+    public const LADOS_DNI = ['frente', 'dorso'];
 
     /**
      * Sanciones vigentes que hacen falta para suspender la cuenta.
@@ -130,6 +135,25 @@ class Socio extends Model
         return $archivo ? self::CARPETA_DNI.'/'.$archivo : null;
     }
 
+    /**
+     * Guarda la imagen de un lado del DNI en el disco privado y, si había otra, la borra.
+     * No guarda el modelo: lo hace quien la llama, junto con el resto de los datos.
+     *
+     * El nombre del archivo sigue el formato del legacy: {dni}_dni_{lado}_{timestamp}.jpg
+     */
+    public function asignarImagenDni(string $lado, UploadedFile $archivo): void
+    {
+        $anterior = $this->rutaImagenDni($lado);
+        $nombre = "{$this->dni}_dni_{$lado}_".now()->timestamp.'.'.strtolower($archivo->getClientOriginalExtension());
+
+        $archivo->storeAs(self::CARPETA_DNI, $nombre, 'local');
+        $this->{"dni_{$lado}_imagen"} = $nombre;
+
+        if ($anterior !== null && $anterior !== $this->rutaImagenDni($lado)) {
+            Storage::disk('local')->delete($anterior);
+        }
+    }
+
     // ====================================
     // REGLAS DE NEGOCIO
     // ====================================
@@ -155,6 +179,11 @@ class Socio extends Model
      */
     public function darDeBaja(int $idUsuario, string $motivo): void
     {
+        // Una segunda baja duplicaría el registro de auditoría.
+        if (! $this->activo) {
+            throw ReglaNegocioException::con('El socio ya está dado de baja.');
+        }
+
         if ($this->tienePrestamosActivos()) {
             throw ReglaNegocioException::con('No se puede dar de baja al socio porque tiene préstamos activos.');
         }

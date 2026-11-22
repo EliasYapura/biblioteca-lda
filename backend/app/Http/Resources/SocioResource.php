@@ -3,14 +3,16 @@
 namespace App\Http\Resources;
 
 use App\Models\Socio;
+use App\Support\EstadoCuentaSocio;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * Ficha del socio con el estado de su cuenta.
+ * Ficha del socio con el estado de su cuenta (docs/api-contrato.md, sección 12).
  *
- * Sólo se entrega al propio socio autenticado. No incluye las imágenes del DNI: la
- * aplicación no las necesita y son el dato más sensible de la ficha.
+ * La reciben el propio socio y el personal. Nunca incluye las imágenes del DNI, que son
+ * el dato más sensible de la ficha: sólo indica si están cargadas, y el personal las pide
+ * aparte, con su token.
  *
  * @mixin Socio
  */
@@ -31,6 +33,11 @@ class SocioResource extends JsonResource
             'tipo' => $this->tipo,
             'carreras_o_materias' => $this->carreras_o_materias,
             'fecha_alta' => $this->fecha_alta?->toIso8601String(),
+            'activo' => (bool) $this->activo,
+            'dni_cargado' => [
+                'frente' => $this->dni_frente_imagen !== null,
+                'dorso' => $this->dni_dorso_imagen !== null,
+            ],
             'estado_cuenta' => [
                 // Cumplida la suspensión, la sanción ya no rige aunque el registro todavía
                 // no se haya saldado.
@@ -44,7 +51,33 @@ class SocioResource extends JsonResource
                     ? $this->suspendido_hasta->toIso8601String()
                     : null,
                 'dias_de_suspension_restantes' => $this->diasDeSuspensionRestantes(),
+                // El mismo aviso que muestran la aplicación y el portal. En el listado se
+                // omite: costaría una consulta de préstamos vencidos por cada socio.
+                'resumen' => $this->unless($request->routeIs('api.socios.index'), fn () => $this->resumen()),
             ],
+            // Sólo en la ficha que pide el personal: quién aplicó o levantó cada sanción.
+            'historial_sanciones' => $this->whenLoaded('auditoriaSanciones', fn () => $this->auditoriaSanciones
+                ->map(fn ($registro) => [
+                    'fecha' => $registro->fecha_hora?->toIso8601String(),
+                    'accion' => $registro->accion,
+                    'motivo' => $registro->motivo,
+                    'usuario' => $registro->usuario?->nombre_usuario,
+                ])),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function resumen(): array
+    {
+        $estado = EstadoCuentaSocio::de($this->resource);
+
+        return [
+            'nivel' => $estado->nivel,
+            'titulo' => $estado->titulo,
+            'detalle' => $estado->detalle,
+            'puede_operar' => $estado->puedeOperar,
         ];
     }
 }

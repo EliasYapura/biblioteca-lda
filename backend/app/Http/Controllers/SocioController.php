@@ -8,7 +8,6 @@ use App\Http\Requests\UpdateSocioRequest;
 use App\Models\Socio;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -36,11 +35,11 @@ class SocioController extends Controller
 
     public function store(StoreSocioRequest $request): RedirectResponse
     {
-        $datos = $request->safe()->except(['dni_frente', 'dni_dorso']);
-        $datos['dni_frente_imagen'] = $this->guardarImagenDni($request->file('dni_frente'), $datos['dni'], 'frente');
-        $datos['dni_dorso_imagen'] = $this->guardarImagenDni($request->file('dni_dorso'), $datos['dni'], 'dorso');
-
-        Socio::create($datos);
+        $socio = new Socio($request->safe()->except(['dni_frente', 'dni_dorso']));
+        foreach (Socio::LADOS_DNI as $lado) {
+            $socio->asignarImagenDni($lado, $request->file("dni_{$lado}"));
+        }
+        $socio->save();
 
         return redirect()->route('socios.index')->with('success', 'Socio creado exitosamente.');
     }
@@ -59,21 +58,16 @@ class SocioController extends Controller
 
     public function update(UpdateSocioRequest $request, Socio $socio): RedirectResponse
     {
-        $datos = $request->safe()->except(['dni_frente', 'dni_dorso']);
+        $socio->fill($request->safe()->except(['dni_frente', 'dni_dorso']));
 
         // Solo se reemplazan las imágenes que se suben de nuevo; la anterior se elimina.
-        foreach (['frente', 'dorso'] as $lado) {
+        foreach (Socio::LADOS_DNI as $lado) {
             if ($request->hasFile("dni_{$lado}")) {
-                $anterior = $socio->{"dni_{$lado}_imagen"};
-                $datos["dni_{$lado}_imagen"] = $this->guardarImagenDni($request->file("dni_{$lado}"), $datos['dni'], $lado);
-
-                if ($anterior) {
-                    Storage::disk('local')->delete(Socio::CARPETA_DNI.'/'.$anterior);
-                }
+                $socio->asignarImagenDni($lado, $request->file("dni_{$lado}"));
             }
         }
 
-        $socio->update($datos);
+        $socio->save();
 
         return redirect()->route('socios.index')->with('success', 'Socio actualizado exitosamente.');
     }
@@ -92,17 +86,5 @@ class SocioController extends Controller
         abort_unless($ruta && Storage::disk('local')->exists($ruta), 404);
 
         return Storage::disk('local')->response($ruta);
-    }
-
-    /**
-     * Mismo formato de nombre que el legacy: {dni}_dni_{lado}_{timestamp}.jpg
-     */
-    private function guardarImagenDni(UploadedFile $archivo, string $dni, string $lado): string
-    {
-        $nombre = "{$dni}_dni_{$lado}_".now()->timestamp.'.'.strtolower($archivo->getClientOriginalExtension());
-
-        $archivo->storeAs(Socio::CARPETA_DNI, $nombre, 'local');
-
-        return $nombre;
     }
 }

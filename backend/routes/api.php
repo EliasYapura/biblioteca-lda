@@ -7,9 +7,11 @@ use App\Http\Controllers\Api\PrestamoController;
 use App\Http\Controllers\Api\RegistroController;
 use App\Http\Controllers\Api\ReservaController;
 use App\Http\Controllers\Api\SesionController;
+use App\Http\Controllers\Api\SocioController;
 use App\Http\Controllers\Api\SolicitudRenovacionController;
 use App\Models\Prestamo;
 use App\Models\Reserva;
+use App\Models\Socio;
 use App\Models\SolicitudRenovacion;
 use App\Support\Permiso;
 use Illuminate\Support\Facades\Route;
@@ -67,6 +69,22 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('cuenta', [CuentaController::class, 'show'])
         ->middleware('can:'.Permiso::CUENTA_PROPIA)->name('api.cuenta.show');
+
+    // ------------------------------------
+    // Socios y sanciones — personal
+    // ------------------------------------
+    Route::prefix('socios')->name('api.socios.')->controller(SocioController::class)
+        ->middleware('can:'.Permiso::SOCIOS_GESTIONAR)->whereNumber('socio')
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::get('{socio}', 'show')->name('show');
+            Route::patch('{socio}', 'update')->name('update');
+            Route::delete('{socio}', 'destroy')->name('destroy');
+            Route::post('{socio}/dni', 'imagenes')->name('dni.store');
+            Route::get('{socio}/dni/{lado}', 'imagen')->whereIn('lado', Socio::LADOS_DNI)->name('dni.show');
+            Route::delete('{socio}/sancion', 'levantarSancion')->name('sancion.destroy');
+        });
 
     // ------------------------------------
     // Recursos compartidos por el personal y el socio
