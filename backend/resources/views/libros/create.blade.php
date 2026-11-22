@@ -1,6 +1,11 @@
 @extends('layouts.app')
 
 @section('title', 'Nuevo Libro')
+@section('permiso', 'libros.gestionar')
+
+@push('scripts')
+    @vite('resources/js/paginas/libros/formulario.js')
+@endpush
 
 @section('actions')
     <a href="{{ route('libros.index') }}" class="btn btn-secondary">
@@ -14,10 +19,9 @@
             <h5 class="mb-0">Datos del Libro</h5>
         </div>
         <div class="card-body">
-            <form method="POST" action="{{ route('libros.store') }}" enctype="multipart/form-data">
-                @csrf
-
-                @include('libros._form')
+            {{-- Se envía a POST /api/v1/libros (multipart), con la portada si se elige una. --}}
+            <form id="form-libro" novalidate>
+                @include('libros._form', ['esEdicion' => false])
 
                 <div class="mt-4">
                     <button type="submit" class="btn btn-primary">

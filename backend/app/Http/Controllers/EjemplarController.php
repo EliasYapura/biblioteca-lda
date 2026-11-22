@@ -2,48 +2,18 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\DarDeBajaRequest;
-use App\Http\Requests\StoreEjemplarRequest;
-use App\Http\Requests\UpdateEjemplarRequest;
-use App\Models\Ejemplar;
-use App\Models\Libro;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
 /**
- * Gestión de ejemplares de un libro (legacy: libros/ejemplares.php y procesar_ejemplar.php).
+ * Página de ejemplares de un libro (legacy: libros/ejemplares.php).
+ *
+ * Sólo devuelve el diseño: el listado, el alta, la modificación y la baja van por la API
+ * (Api\EjemplarController), desde resources/js/paginas/libros/ejemplares.js.
  */
 class EjemplarController extends Controller
 {
-    public function index(Libro $libro): View
+    public function index(int $libro): View
     {
-        return view('ejemplares.index', [
-            'libro' => $libro,
-            'ejemplares' => $libro->ejemplares()->activos()->orderBy('codigo_ejemplar')->get(),
-            'estadisticas' => $libro->estadisticasEjemplares(),
-        ]);
-    }
-
-    public function store(StoreEjemplarRequest $request, Libro $libro): RedirectResponse
-    {
-        $libro->agregarEjemplar($request->validated());
-
-        return redirect()->route('libros.ejemplares.index', $libro)->with('success', 'Ejemplar creado exitosamente.');
-    }
-
-    public function update(UpdateEjemplarRequest $request, Ejemplar $ejemplar): RedirectResponse
-    {
-        $ejemplar->update($request->validated());
-
-        return redirect()->route('libros.ejemplares.index', $ejemplar->id_libro)
-            ->with('success', 'Ejemplar actualizado exitosamente.');
-    }
-
-    public function destroy(DarDeBajaRequest $request, Ejemplar $ejemplar): RedirectResponse
-    {
-        $ejemplar->darDeBaja($request->user()->id_usuario, $request->validated('motivo'));
-
-        return redirect()->route('libros.ejemplares.index', $ejemplar->id_libro)
-            ->with('success', 'Ejemplar dado de baja exitosamente.');
+        return view('ejemplares.index', ['idLibro' => $libro]);
     }
 }

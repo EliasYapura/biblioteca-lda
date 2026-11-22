@@ -59,6 +59,23 @@ export function listar(contenedor, plantilla, elementos, { calculados = {}, ajus
 }
 
 /**
+ * Muestra [data-si="campo"] si el dato es verdadero (o un texto no vacío) y
+ * [data-no="campo"] si no lo es. Para lo que la página dice distinto según un dato, como
+ * "Destacado" o "No".
+ *
+ * @param {ParentNode} raiz
+ * @param {object} datos
+ */
+export function mostrarSegun(raiz, datos) {
+    raiz.querySelectorAll('[data-si], [data-no]').forEach((el) => {
+        const afirmativo = el.dataset.si !== undefined;
+        const dato = valor(datos, afirmativo ? el.dataset.si : el.dataset.no);
+        const verdadero = typeof dato === 'string' ? dato.trim() !== '' : Boolean(dato);
+        el.classList.toggle('d-none', verdadero !== afirmativo);
+    });
+}
+
+/**
  * Agrega una o más clases separadas por espacios, p. ej. clases(el, 'bg-warning text-dark').
  */
 export function clases(el, lista) {

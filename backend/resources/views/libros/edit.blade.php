@@ -1,9 +1,14 @@
 @extends('layouts.app')
 
 @section('title', 'Editar Libro')
+@section('permiso', 'libros.gestionar')
+
+@push('scripts')
+    @vite('resources/js/paginas/libros/formulario.js')
+@endpush
 
 @section('actions')
-    <a href="{{ route('libros.show', $libro) }}" class="btn btn-info">
+    <a href="{{ route('libros.show', $idLibro) }}" class="btn btn-info">
         <i class="bi bi-eye"></i> Ver detalles
     </a>
     <a href="{{ route('libros.index') }}" class="btn btn-secondary">
@@ -14,14 +19,15 @@
 @section('content')
     <div class="card">
         <div class="card-header">
-            <h5 class="mb-0">{{ $libro->titulo }}</h5>
+            <h5 class="mb-0" data-campo="titulo">Cargando…</h5>
         </div>
         <div class="card-body">
-            <form method="POST" action="{{ route('libros.update', $libro) }}" enctype="multipart/form-data">
-                @csrf
-                @method('PUT')
-
-                @include('libros._form')
+            {{--
+                Los datos van a PATCH /api/v1/libros/{id}. La portada nueva, a
+                POST /api/v1/libros/{id}/portada, y quitarla, a DELETE de ese mismo recurso.
+            --}}
+            <form id="form-libro" data-id-libro="{{ $idLibro }}" novalidate>
+                @include('libros._form', ['esEdicion' => true])
 
                 <div class="mt-4">
                     <button type="submit" class="btn btn-primary">

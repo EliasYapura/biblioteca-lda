@@ -43,12 +43,14 @@ Route::middleware('auth')->group(function () {
             ->only(['index', 'create', 'show', 'edit'])
             ->whereNumber('socio');
 
-        // Libros y ejemplares
-        Route::resource('libros', LibroController::class);
-        Route::resource('libros.ejemplares', EjemplarController::class)
-            ->parameters(['ejemplares' => 'ejemplar'])
-            ->only(['index', 'store', 'update', 'destroy'])
-            ->shallow();
+        // Libros y ejemplares: sólo las páginas. Los datos, la portada y las operaciones
+        // van por la API (/api/v1/libros y /api/v1/ejemplares).
+        Route::resource('libros', LibroController::class)
+            ->only(['index', 'create', 'show', 'edit'])
+            ->whereNumber('libro');
+        Route::get('libros/{libro}/ejemplares', [EjemplarController::class, 'index'])
+            ->whereNumber('libro')
+            ->name('libros.ejemplares.index');
 
         // Préstamos
         Route::resource('prestamos', PrestamoController::class)

@@ -259,21 +259,6 @@ class Libro extends Model
             ->exists();
     }
 
-    /**
-     * Cantidad de ejemplares activos por estado, p. ej. ['disponible' => 3, 'prestado' => 1].
-     *
-     * @return array<string, int>
-     */
-    public function estadisticasEjemplares(): array
-    {
-        return $this->ejemplares()->activos()
-            ->selectRaw('estado, COUNT(*) as cantidad')
-            ->groupBy('estado')
-            ->pluck('cantidad', 'estado')
-            ->map(fn ($cantidad) => (int) $cantidad)
-            ->all();
-    }
-
     public function darDeBaja(int $idUsuario, string $motivo): void
     {
         // Una segunda baja duplicaría el registro de auditoría.

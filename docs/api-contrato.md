@@ -441,6 +441,9 @@ catálogo oculta, como los ejemplares de cada libro, y los modifican.
 
 `buscar` (título, autor o ISBN), `page`, `por_pagina`. Paginado de `Libro`.
 
+`GET /libros/{id}` → `{ "data": Libro, "criterios": { "novedad_dias": 30 } }`: el plazo vigente explica por
+qué el libro es novedad o no, como en el listado del catálogo.
+
 ### 7.2. `POST /libros` (`multipart/form-data`) ✅
 
 | Campo | Reglas |
@@ -788,12 +791,12 @@ agrega `descripcion`.
 ### Libro ✅
 
 El libro para la gestión: los campos de `LibroPublico` y `descripcion`, más
-`total_ejemplares` y `ejemplares_disponibles`.
+`total_ejemplares`, `ejemplares_disponibles` y `activo` (`false` si se dio de baja).
 
 ### Ejemplar ✅
 
 `id_ejemplar`, `id_libro`, `codigo_ejemplar`, `estado` (`disponible` | `prestado` | `reservado` |
-`en_sala`) y `observacion`.
+`en_sala`), `observacion` y `fecha_alta`.
 
 ### LibroResumen y EjemplarResumen ✅
 

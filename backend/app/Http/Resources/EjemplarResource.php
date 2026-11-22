@@ -18,6 +18,7 @@ class EjemplarResource extends JsonResource
         return [
             ...(new EjemplarResumenResource($this->resource))->toArray($request),
             'observacion' => $this->observacion,
+            'fecha_alta' => $this->fecha_alta?->toIso8601String(),
         ];
     }
 }

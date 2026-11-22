@@ -3,8 +3,10 @@
 namespace Tests\Feature\Api;
 
 use App\Models\AuditoriaBaja;
+use App\Models\Configuracion;
 use App\Models\Ejemplar;
 use App\Models\Libro;
+use App\Models\Prestamo;
 use App\Models\Reserva;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -90,6 +92,57 @@ class LibroApiTest extends TestCase
             ->assertJsonValidationErrors(['titulo', 'disciplina', 'cantidad_ejemplares', 'portada'], 'errores');
     }
 
+    public function test_sin_destacado_ni_descripcion_el_alta_los_deja_vacios(): void
+    {
+        $this->comoPersonal()->post('/api/v1/libros', $this->datos(['descripcion' => '   ', 'destacado' => null]), ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('data.destacado', false)
+            ->assertJsonPath('data.descripcion', null)
+            ->assertJsonPath('data.portada_url', null);
+    }
+
+    public function test_rechaza_un_archivo_de_texto_disfrazado_de_portada(): void
+    {
+        $disfrazado = UploadedFile::fake()->createWithContent('tapa.jpg', 'esto no es una imagen');
+
+        $this->comoPersonal()->post('/api/v1/libros', $this->datos(['portada' => $disfrazado]), ['Accept' => 'application/json'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['portada'], 'errores');
+
+        $this->assertDatabaseCount('libros', 0);
+    }
+
+    public function test_un_isbn_existente_no_pisa_los_datos_del_catalogo(): void
+    {
+        $libro = Libro::factory()->create(['isbn' => '9789871234567', 'descripcion' => 'Original', 'destacado' => false]);
+
+        $this->comoPersonal()->post('/api/v1/libros', $this->datos([
+            'descripcion' => 'Otra',
+            'destacado' => true,
+            'portada' => $this->imagenDePrueba(),
+        ]), ['Accept' => 'application/json'])->assertOk();
+
+        $libro->refresh();
+        $this->assertSame('Original', $libro->descripcion);
+        $this->assertFalse($libro->destacado);
+        $this->assertNull($libro->portada);
+        $this->assertSame([], Storage::disk('local')->files(Libro::CARPETA_PORTADAS));
+    }
+
+    public function test_la_ficha_trae_el_plazo_de_novedad_y_si_esta_activo(): void
+    {
+        $libro = Libro::factory()->create(['activo' => false]);
+        Ejemplar::factory()->for($libro)->create();
+
+        $this->comoPersonal()->getJson("/api/v1/libros/{$libro->id_libro}")
+            ->assertOk()
+            ->assertJsonPath('data.activo', false)
+            ->assertJsonPath('criterios.novedad_dias', Configuracion::diasDeNovedad());
+
+        $this->getJson("/api/v1/libros/{$libro->id_libro}/ejemplares")
+            ->assertJsonStructure(['data' => [['fecha_alta']]]);
+    }
+
     public function test_modifica_solo_los_campos_que_llegan(): void
     {
         $libro = Libro::factory()->create(['destacado' => true, 'descripcion' => 'Un clásico.', 'autor' => 'Date']);
@@ -100,6 +153,11 @@ class LibroApiTest extends TestCase
             ->assertJsonPath('data.autor', 'C. J. Date')
             ->assertJsonPath('data.destacado', true)
             ->assertJsonPath('data.descripcion', 'Un clásico.');
+
+        // Desmarcar "destacado" se envía como false: en un PATCH, ausente es "sin cambios".
+        $this->patchJson("/api/v1/libros/{$libro->id_libro}", ['destacado' => false])
+            ->assertOk()
+            ->assertJsonPath('data.destacado', false);
 
         $this->patchJson("/api/v1/libros/{$libro->id_libro}", ['isbn' => $otro->isbn, 'titulo' => ''])
             ->assertUnprocessable()
@@ -214,6 +272,7 @@ class LibroApiTest extends TestCase
         $libro = Libro::factory()->create();
         $ejemplar = $libro->agregarEjemplar(['codigo_ejemplar' => 'B-1', 'observacion' => 'Nuevo ingreso']);
         $reservado = Reserva::factory()->create()->ejemplar;
+        $prestado = Prestamo::factory()->create()->ejemplar;
 
         $this->comoPersonal()->deleteJson("/api/v1/ejemplares/{$ejemplar->id_ejemplar}", ['motivo' => 'Extraviado'])
             ->assertNoContent();
@@ -222,9 +281,12 @@ class LibroApiTest extends TestCase
         $this->assertSame(Ejemplar::ESTADO_BAJA, $ejemplar->fresh()->estado);
         $this->deleteJson("/api/v1/ejemplares/{$ejemplar->id_ejemplar}", ['motivo' => 'Otra vez'])->assertStatus(409);
 
-        $this->deleteJson("/api/v1/ejemplares/{$reservado->id_ejemplar}", ['motivo' => 'Extraviado'])
-            ->assertStatus(409)
-            ->assertJsonPath('codigo', 'regla_negocio');
+        foreach ([$reservado, $prestado] as $ocupado) {
+            $this->deleteJson("/api/v1/ejemplares/{$ocupado->id_ejemplar}", ['motivo' => 'Extraviado'])
+                ->assertStatus(409)
+                ->assertJsonPath('codigo', 'regla_negocio');
+            $this->assertTrue($ocupado->fresh()->activo);
+        }
     }
 
     public function test_el_socio_no_gestiona_libros(): void

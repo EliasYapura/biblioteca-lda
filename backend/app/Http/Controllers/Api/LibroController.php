@@ -70,11 +70,13 @@ class LibroController extends Controller
     }
 
     /**
-     * GET /api/v1/libros/{libro}
+     * GET /api/v1/libros/{libro} — con el plazo de novedad vigente, para explicar por qué
+     * el libro es novedad o no, igual que el listado del catálogo.
      */
     public function show(Libro $libro): LibroResource
     {
-        return $this->recurso($libro);
+        return $this->recurso($libro)
+            ->additional(['criterios' => ['novedad_dias' => LibroPublicoResource::$diasNovedad]]);
     }
 
     /**

@@ -22,6 +22,7 @@ class LibroResource extends LibroPublicoDetalleResource
         return [
             ...parent::toArray($request),
             'disponible' => $disponibles > 0,
+            'activo' => (bool) $this->activo,
             'total_ejemplares' => $this->cantidad_ejemplares,
             'ejemplares_disponibles' => $disponibles,
         ];
