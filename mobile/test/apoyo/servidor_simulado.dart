@@ -113,7 +113,13 @@ class ServidorSimulado {
       _socioSesion = cuerpo['nombre_usuario'] == otroUsuario ? 2 : 1;
       tokenVigente = '${++_tokens}|token';
       return _json(201, {
-        'data': {'token': tokenVigente, 'tipo': 'Bearer', 'vence_el': _fecha(7), ..._cuenta()},
+        'data': {
+          'token': tokenVigente,
+          'tipo': 'Bearer',
+          'vence_el': _fecha(7),
+          ..._cuenta(),
+          'permisos': ['circulacion.consultar', 'cuenta.propia'],
+        },
       });
     }
     if (metodo == 'GET' && ruta == 'catalogo/libros') {

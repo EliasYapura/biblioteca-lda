@@ -36,7 +36,7 @@ class ErroresApiTest extends TestCase
             ->assertUnprocessable()
             ->assertHeader('Content-Type', 'application/json')
             ->assertJsonPath('codigo', 'validacion')
-            ->assertJsonStructure(['mensaje', 'codigo', 'errores' => ['nombre_usuario', 'password', 'dispositivo']]);
+            ->assertJsonStructure(['mensaje', 'codigo', 'errores' => ['nombre_usuario', 'password', 'cliente', 'dispositivo']]);
     }
 
     public function test_un_error_inesperado_no_expone_detalles_internos(): void

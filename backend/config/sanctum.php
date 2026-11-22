@@ -52,9 +52,20 @@ return [
     |
     */
 
-    // Vida de un token de la aplicación móvil, en minutos. Por defecto, 7 días.
-    // Vencido, la API responde 401 y la aplicación vuelve a pedir el ingreso.
-    'expiration' => (int) env('SANCTUM_EXPIRATION', 60 * 24 * 7),
+    // Sin vencimiento global: cada token se crea con su propio vencimiento (expires_at),
+    // que depende del cliente. Ver 'vigencia' más abajo.
+    'expiration' => null,
+
+    // Vida de los tokens según el cliente que ingresa, en minutos (docs/api-contrato.md,
+    // 1.4). Vencido, la API responde 401 y el cliente vuelve a pedir el ingreso.
+    //   - app: 7 días. El token se guarda cifrado en el teléfono.
+    //   - web: 8 horas, una jornada de trabajo. El token vive en el sessionStorage de la
+    //     pestaña y se pierde al cerrarla: una vigencia más larga sólo dejaría tokens
+    //     sin usar en la base.
+    'vigencia' => [
+        'app' => (int) env('TOKEN_APP_MINUTOS', 60 * 24 * 7),
+        'web' => (int) env('TOKEN_WEB_MINUTOS', 60 * 8),
+    ],
 
     /*
     |--------------------------------------------------------------------------

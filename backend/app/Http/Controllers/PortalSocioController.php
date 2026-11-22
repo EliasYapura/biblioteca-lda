@@ -56,7 +56,7 @@ class PortalSocioController extends Controller
         $request->user()->forceFill(['password_hash' => Hash::make($request->validated('password'))])->save();
 
         // Una contraseña nueva cierra las sesiones de la aplicación abiertas con la anterior.
-        $request->user()->cerrarSesionesDeLaApp();
+        $request->user()->cerrarSesiones();
 
         return redirect()->route('portal.perfil')->with('success', 'La contraseña fue actualizada correctamente.');
     }

@@ -19,8 +19,8 @@ formularios que envíen datos a controladores web.
 | Rutas | `backend/routes/api.php` |
 | Pruebas | `backend/tests/Feature/Api/` |
 
-Estado de cada endpoint: ✅ existe desde la etapa 2 y no cambia · 🔄 existe y cambia en la etapa 3
-· 🔲 nuevo en la etapa 3. El relevamiento que da origen a este contrato está en
+Estado de cada endpoint: ✅ implementado según este contrato · 🔄 existe desde la etapa 2 y falta
+adaptarlo · 🔲 falta implementarlo. El relevamiento que da origen a este contrato está en
 [`etapa-3-relevamiento.md`](etapa-3-relevamiento.md).
 
 ---
@@ -215,9 +215,9 @@ rol, pero se queda sin permisos.
 |---|---|---|---|---|
 | POST | `/registro/verificacion` | Público | Verifica DNI y correo antes de registrarse | ✅ |
 | POST | `/registro` | Público | Crea la cuenta del socio | ✅ |
-| POST | `/sesiones` | Público | Ingresa y obtiene un token | 🔄 |
-| GET | `/sesiones/actual` | Autenticado | Usuario de la sesión y sus permisos | 🔲 |
-| DELETE | `/sesiones/actual` | Autenticado | Cierra la sesión de este acceso | 🔄 |
+| POST | `/sesiones` | Público | Ingresa y obtiene un token | ✅ |
+| GET | `/sesiones/actual` | Autenticado | Usuario de la sesión y sus permisos | ✅ |
+| DELETE | `/sesiones/actual` | Autenticado | Cierra la sesión de este acceso | ✅ |
 | GET | `/cuenta` | `cuenta.propia` | Ficha del socio y estado de su cuenta | ✅ |
 | PUT | `/cuenta/password` | `cuenta.propia` | Cambia la propia contraseña | 🔲 |
 | GET | `/cuenta/dni/{lado}` | `cuenta.propia` | Imagen del propio DNI | 🔲 |
@@ -251,7 +251,7 @@ Cuerpo: los campos de 4.1, más `nombre_usuario` (obligatorio, de 4 a 50, sólo 
   bloquea la ficha.
 - `422 validacion`, `429 demasiados_intentos`
 
-### 4.3. `POST /sesiones` 🔄
+### 4.3. `POST /sesiones` ✅
 
 | Campo | Tipo | Reglas |
 |---|---|---|
@@ -290,7 +290,7 @@ en el acto la sesión recién abierta (`DELETE /sesiones/actual`) y explica que 
 desde el sistema web. El servidor no necesita una regla especial para eso: aunque el token
 existiera, todo lo que la aplicación consulta exige `cuenta.propia`.
 
-### 4.4. `GET /sesiones/actual` 🔲
+### 4.4. `GET /sesiones/actual` ✅
 
 El usuario de la sesión y sus permisos, calculados en el servidor en ese momento. Lo piden los dos
 clientes al abrirse con un token guardado y la web al cargar cada página, para armar el menú. Un
@@ -298,7 +298,7 @@ clientes al abrirse con un token guardado y la web al cargar cada página, para 
 
 `200` → `{ "data": { "usuario": Usuario, "socio": Socio | null, "permisos": [ … ], "vence_el": "…" } }`
 
-### 4.5. `DELETE /sesiones/actual` 🔄
+### 4.5. `DELETE /sesiones/actual` ✅
 
 Revoca el token con el que se hizo el pedido; las sesiones de otros accesos siguen abiertas.
 `204`. Cambia sólo el permiso: ahora lo puede usar cualquier usuario autenticado.
@@ -366,8 +366,8 @@ los visitantes.
 | GET | `/catalogo/libros/{id}/portada` | Público | Imagen de la portada | ✅ |
 | GET | `/catalogo/disciplinas` | Público | Disciplinas para filtros y formularios | ✅ |
 | GET | `/catalogo/editoriales` | Público | Editoriales para filtros y formularios | ✅ |
-| GET | `/catalogo/libros/{id}/circulacion` | `circulacion.consultar` | Ejemplares disponibles y próxima devolución | 🔄 |
-| GET | `/catalogo/circulacion` | `circulacion.consultar` | Circulación de varios libros a la vez | 🔄 |
+| GET | `/catalogo/libros/{id}/circulacion` | `circulacion.consultar` | Ejemplares disponibles y próxima devolución | ✅ |
+| GET | `/catalogo/circulacion` | `circulacion.consultar` | Circulación de varios libros a la vez | ✅ |
 
 Los dos endpoints de circulación sólo cambian de permiso: de "socio" a `circulacion.consultar`,
 que también tiene el personal.
@@ -400,7 +400,7 @@ que cambia con cada portada nueva. `404` si no hay portada.
 
 `{ "data": ["Informática", "Matemática"] }`, en orden alfabético.
 
-### 6.5. `GET /catalogo/libros/{id}/circulacion` 🔄
+### 6.5. `GET /catalogo/libros/{id}/circulacion` ✅
 
 ```json
 { "data": { "id_libro": 3, "total_ejemplares": 5, "ejemplares_disponibles": 2, "proxima_devolucion": null, "ejemplares": [ { "id_ejemplar": 14, "codigo_ejemplar": "INF-003-02" } ] } }
@@ -409,7 +409,7 @@ que cambia con cada portada nueva. `404` si no hay portada.
 `ejemplares` lista sólo los disponibles. `proxima_devolucion` es el vencimiento más próximo entre
 los préstamos activos, sólo si no hay disponibles, y nunca es una fecha pasada.
 
-### 6.6. `GET /catalogo/circulacion?libros=1,2,3` 🔄
+### 6.6. `GET /catalogo/circulacion?libros=1,2,3` ✅
 
 La misma información sin el detalle de ejemplares, hasta 50 libros por pedido.
 `{ "data": { "1": { … }, "3": { … } } }`
@@ -734,7 +734,7 @@ fecha de fin.
 
 ## 12. Recursos
 
-### Usuario 🔄
+### Usuario ✅
 
 `id_usuario`, `nombre_usuario`, `rol` (`administrador` | `operador` | `socio`), `id_socio` (null
 para el personal), `activo` (bool) y `fecha_creacion`. Nunca incluye el hash de la contraseña.

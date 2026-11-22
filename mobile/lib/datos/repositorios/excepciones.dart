@@ -74,11 +74,19 @@ class SesionVencidaExcepcion implements Exception {
   String toString() => 'SesionVencidaExcepcion: $mensaje';
 }
 
-/// La cuenta no puede hacer la operación: personal de la biblioteca, cuenta
-/// inhabilitada o permiso retirado. API: `403` con [codigo] `solo_socios`,
-/// `cuenta_inhabilitada` o `prohibido`.
+/// La cuenta no puede hacer la operación: cuenta inhabilitada o permiso retirado. API:
+/// `403` con [codigo] `cuenta_inhabilitada` o `prohibido`.
+///
+/// [soloSocios] no viene del servidor: lo decide la aplicación cuando ingresa una cuenta
+/// del personal, que la API acepta pero que no tiene nada que hacer en la aplicación.
 class AccesoDenegadoExcepcion implements Exception {
   const AccesoDenegadoExcepcion(this.codigo, this.mensaje);
+
+  static const AccesoDenegadoExcepcion soloSocios = AccesoDenegadoExcepcion(
+    'solo_socios',
+    'La aplicación es para socios. El personal de la biblioteca trabaja desde el '
+        'sistema web.',
+  );
 
   final String codigo;
   final String mensaje;

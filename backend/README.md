@@ -41,7 +41,8 @@ CREATE DATABASE biblioteca_laravel CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode
 | `APP_LOCALE` | `es` | Idioma de la aplicación |
 | `APP_TIMEZONE` | `America/Argentina/Buenos_Aires` | Necesaria para el vencimiento de las 18:00 |
 | `SEED_DEMO_PASSWORD` | *(vacío)* | Contraseña de los usuarios demo; vacía = se genera al azar |
-| `SANCTUM_EXPIRATION` | `10080` | Vida de los tokens de la aplicación móvil, en minutos (7 días) |
+| `TOKEN_APP_MINUTOS` | `10080` | Vida de los tokens de la aplicación móvil, en minutos (7 días) |
+| `TOKEN_WEB_MINUTOS` | `480` | Vida de los tokens del navegador, en minutos (8 horas) |
 
 El archivo `.env` está en `.gitignore`: **nunca** se commitea. Solo se versiona `.env.example`
 sin valores reales.

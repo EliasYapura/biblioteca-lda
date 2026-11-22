@@ -46,6 +46,18 @@ class CirculacionApiTest extends TestCase
             ->assertJsonCount(2, 'data.ejemplares');
     }
 
+    public function test_el_personal_tambien_consulta_la_circulacion(): void
+    {
+        $libro = Libro::factory()->create();
+        Ejemplar::factory()->for($libro)->create();
+        $operador = Usuario::factory()->operador()->create();
+
+        $this->withToken($operador->createToken('prueba')->plainTextToken)
+            ->getJson("/api/v1/catalogo/libros/{$libro->id_libro}/circulacion")
+            ->assertOk()
+            ->assertJsonPath('data.ejemplares_disponibles', 1);
+    }
+
     public function test_sin_ejemplares_libres_anuncia_la_devolucion_mas_proxima(): void
     {
         $libro = Libro::factory()->create();

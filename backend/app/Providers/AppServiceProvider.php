@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Usuario;
+use App\Support\Permiso;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
@@ -10,6 +11,8 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\PersonalAccessToken;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -27,23 +30,29 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Reemplaza las verificaciones manuales de utils/auth.php (verificarRol).
-     * Se usan en rutas (middleware "can"), controladores y en el menú (@can).
+     * Un Gate por cada permiso del sistema (App\Support\Permiso). Protegen las rutas de la
+     * API con el middleware "can" y se evalúan en cada pedido con el rol que el usuario
+     * tiene en ese momento.
+     *
+     * Reemplazan las verificaciones manuales de utils/auth.php (verificarRol).
      */
     private function definirPermisos(): void
     {
-        // Administrador y Operador: socios, libros, préstamos, reservas, informes.
-        Gate::define('gestionar-biblioteca', fn (Usuario $usuario) => $usuario->esPersonal());
+        foreach (Permiso::todos() as $permiso) {
+            Gate::define($permiso, fn (Usuario $usuario) => $usuario->tienePermiso($permiso));
+        }
 
-        // Solo Administrador: gestión de usuarios del sistema.
-        Gate::define('gestionar-usuarios', fn (Usuario $usuario) => $usuario->esAdministrador());
-
-        // Solo Socio con ficha vinculada: su perfil, préstamos y reservas.
+        // Gates de las páginas web, que todavía se autentican con la sesión de Laravel.
+        // Se expresan con los mismos permisos para que la regla esté en un solo lugar.
+        Gate::define('gestionar-biblioteca', fn (Usuario $usuario) => $usuario->tienePermiso(Permiso::SOCIOS_GESTIONAR));
+        Gate::define('gestionar-usuarios', fn (Usuario $usuario) => $usuario->tienePermiso(Permiso::USUARIOS_GESTIONAR));
         Gate::define('portal-socio', fn (Usuario $usuario) => $usuario->esSocio() && $usuario->id_socio !== null);
 
-        // API de la aplicación móvil. Se vuelve a evaluar en cada pedido: si la cuenta o
-        // el socio se dan de baja, un token que todavía no venció deja de servir.
-        Gate::define('usar-app-socio', fn (Usuario $usuario) => $usuario->puedeUsarLaApp());
+        // Un token de un usuario dado de baja deja de servir en el pedido siguiente: la
+        // API responde 401, aunque el token no haya vencido ni se haya revocado.
+        Sanctum::authenticateAccessTokensUsing(
+            fn (PersonalAccessToken $token, bool $esValido) => $esValido && (bool) $token->tokenable?->activo,
+        );
     }
 
     /**

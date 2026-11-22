@@ -8,12 +8,16 @@ use App\Http\Controllers\Api\RegistroController;
 use App\Http\Controllers\Api\ReservaController;
 use App\Http\Controllers\Api\SesionController;
 use App\Http\Controllers\Api\SolicitudRenovacionController;
+use App\Support\Permiso;
 use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| API de la aplicación móvil — prefijo /api/v1
+| API — prefijo /api/v1
 |--------------------------------------------------------------------------
+|
+| La consumen la aplicación Flutter y la interfaz web, con el mismo ingreso por token
+| y los mismos permisos por rol.
 |
 | Contrato completo (métodos, parámetros, respuestas y errores): docs/api-contrato.md.
 | Toda respuesta es JSON; los errores siguen el formato de App\Support\ErroresApi.
@@ -43,17 +47,29 @@ Route::middleware('throttle:api-publico')->prefix('catalogo')->name('api.catalog
     });
 
 // ====================================
-// PROTEGIDOS — token de socio
+// PROTEGIDOS — con token, de cualquier rol
 // ====================================
-Route::middleware(['auth:sanctum', 'can:usar-app-socio'])->group(function () {
+// Cada grupo pide un permiso (App\Support\Permiso); el Gate se evalúa en cada pedido con
+// el rol que el usuario tiene en ese momento. Sin permiso, la API responde 403.
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('sesiones/actual', [SesionController::class, 'show'])->name('api.sesiones.show');
     Route::delete('sesiones/actual', [SesionController::class, 'destroy'])->name('api.sesiones.destroy');
 
-    Route::get('cuenta', [CuentaController::class, 'show'])->name('api.cuenta.show');
-
     // Circulación: qué ejemplares hay y cuándo vuelve el próximo.
-    Route::get('catalogo/libros/{libro}/circulacion', [CirculacionController::class, 'show'])
-        ->whereNumber('libro')->name('api.circulacion.show');
-    Route::get('catalogo/circulacion', [CirculacionController::class, 'index'])->name('api.circulacion.index');
+    Route::middleware('can:'.Permiso::CIRCULACION_CONSULTAR)->group(function () {
+        Route::get('catalogo/libros/{libro}/circulacion', [CirculacionController::class, 'show'])
+            ->whereNumber('libro')->name('api.circulacion.show');
+        Route::get('catalogo/circulacion', [CirculacionController::class, 'index'])->name('api.circulacion.index');
+    });
+});
+
+// ====================================
+// PROTEGIDOS — cuenta propia del socio
+// ====================================
+// Préstamos, reservas y solicitudes pasan a ser recursos compartidos con el personal en
+// el hito siguiente; por ahora responden sólo al socio, sobre sus propios datos.
+Route::middleware(['auth:sanctum', 'can:'.Permiso::CUENTA_PROPIA])->group(function () {
+    Route::get('cuenta', [CuentaController::class, 'show'])->name('api.cuenta.show');
 
     // Préstamos y solicitudes de renovación del socio.
     Route::prefix('prestamos')->name('api.prestamos.')->controller(PrestamoController::class)

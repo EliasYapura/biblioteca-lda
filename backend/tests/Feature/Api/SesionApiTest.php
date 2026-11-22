@@ -4,6 +4,7 @@ namespace Tests\Feature\Api;
 
 use App\Models\Socio;
 use App\Models\Usuario;
+use App\Support\Permiso;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -68,18 +69,108 @@ class SesionApiTest extends TestCase
             ->assertJsonPath('codigo', 'credenciales_invalidas');
     }
 
-    public function test_el_personal_no_recibe_token_aunque_la_clave_sea_correcta(): void
+    public function test_el_personal_ingresa_por_la_api_con_los_permisos_de_su_rol(): void
     {
-        $admin = Usuario::factory()->administrador()->create([
-            'nombre_usuario' => 'admin',
-            'password_hash' => Hash::make(self::CLAVE),
-        ]);
+        Usuario::factory()->administrador()->create(['nombre_usuario' => 'admin', 'password_hash' => Hash::make(self::CLAVE)]);
+        Usuario::factory()->operador()->create(['nombre_usuario' => 'operador', 'password_hash' => Hash::make(self::CLAVE)]);
 
-        $this->ingresar('admin')
+        $admin = $this->ingresar('admin', cliente: 'web')
+            ->assertCreated()
+            ->assertJsonPath('data.usuario.rol', Usuario::ROL_ADMINISTRADOR)
+            ->assertJsonPath('data.socio', null);
+        $operador = $this->ingresar('operador', cliente: 'web')->assertCreated();
+
+        $this->assertEqualsCanonicalizing(Permiso::delRol(Usuario::ROL_ADMINISTRADOR), $admin->json('data.permisos'));
+        $this->assertContains(Permiso::USUARIOS_GESTIONAR, $admin->json('data.permisos'));
+        $this->assertNotContains(Permiso::USUARIOS_GESTIONAR, $operador->json('data.permisos'));
+        $this->assertNotContains(Permiso::CUENTA_PROPIA, $operador->json('data.permisos'));
+    }
+
+    public function test_el_personal_no_accede_a_la_cuenta_propia_de_un_socio(): void
+    {
+        Usuario::factory()->operador()->create(['nombre_usuario' => 'operador', 'password_hash' => Hash::make(self::CLAVE)]);
+        $token = $this->ingresar('operador', cliente: 'web')->json('data.token');
+
+        $this->withToken($token)
+            ->getJson('/api/v1/cuenta')
             ->assertForbidden()
-            ->assertJsonPath('codigo', 'solo_socios');
+            ->assertJsonPath('codigo', 'prohibido');
+    }
 
-        $this->assertSame(0, $admin->tokens()->count());
+    public function test_la_sesion_actual_devuelve_el_usuario_y_sus_permisos(): void
+    {
+        $usuario = $this->socioConCuenta('lramirez');
+        $token = $this->ingresar('lramirez')->json('data.token');
+
+        $this->withToken($token)
+            ->getJson('/api/v1/sesiones/actual')
+            ->assertOk()
+            ->assertJsonPath('data.usuario.id_usuario', $usuario->id_usuario)
+            ->assertJsonPath('data.socio.id_socio', $usuario->id_socio)
+            ->assertJsonPath('data.permisos', Permiso::delRol(Usuario::ROL_SOCIO))
+            ->assertJsonStructure(['data' => ['vence_el']]);
+    }
+
+    public function test_un_cambio_de_rol_se_aplica_en_el_pedido_siguiente(): void
+    {
+        $admin = Usuario::factory()->administrador()->create(['nombre_usuario' => 'admin', 'password_hash' => Hash::make(self::CLAVE)]);
+        $token = $this->ingresar('admin', cliente: 'web')->json('data.token');
+
+        $admin->forceFill(['rol' => Usuario::ROL_OPERADOR])->save();
+
+        $permisos = $this->withToken($token)->getJson('/api/v1/sesiones/actual')->assertOk()->json('data.permisos');
+        $this->assertNotContains(Permiso::USUARIOS_GESTIONAR, $permisos);
+        $this->assertContains(Permiso::PRESTAMOS_GESTIONAR, $permisos);
+    }
+
+    public function test_el_token_de_un_usuario_dado_de_baja_deja_de_servir(): void
+    {
+        $usuario = $this->socioConCuenta('lramirez');
+        $token = $this->ingresar('lramirez')->json('data.token');
+
+        // La baja desde la administración revoca los tokens; acá se apaga sólo la marca,
+        // para comprobar que la API la revisa en cada pedido aunque el token siga en la base.
+        $usuario->forceFill(['activo' => false])->save();
+
+        $this->withToken($token)
+            ->getJson('/api/v1/sesiones/actual')
+            ->assertUnauthorized()
+            ->assertJsonPath('codigo', 'no_autenticado');
+    }
+
+    public function test_el_cliente_es_obligatorio_y_solo_puede_ser_app_o_web(): void
+    {
+        $this->socioConCuenta('lramirez');
+
+        $this->ingresar('lramirez', cliente: 'escritorio')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrorFor('cliente', 'errores');
+    }
+
+    public function test_en_el_navegador_cada_ingreso_tiene_su_propio_token(): void
+    {
+        $usuario = $this->socioConCuenta('lramirez');
+
+        $primera = $this->ingresar('lramirez', cliente: 'web', dispositivo: 'Chrome')->json('data.token');
+        $segunda = $this->ingresar('lramirez', cliente: 'web', dispositivo: 'Chrome')->json('data.token');
+
+        $this->assertSame(2, $usuario->tokens()->count());
+        $this->withToken($primera)->getJson('/api/v1/sesiones/actual')->assertOk();
+        $this->olvidarAutenticacion();
+        $this->withToken($segunda)->getJson('/api/v1/sesiones/actual')->assertOk();
+    }
+
+    public function test_el_token_del_navegador_vence_antes_que_el_de_la_aplicacion(): void
+    {
+        $this->socioConCuenta('lramirez');
+        $web = $this->ingresar('lramirez', cliente: 'web', dispositivo: 'Chrome')->json('data.token');
+        $app = $this->ingresar('lramirez', cliente: 'app', dispositivo: 'Pixel 7')->json('data.token');
+
+        $this->travel(config('sanctum.vigencia.web') + 1)->minutes();
+
+        $this->withToken($web)->getJson('/api/v1/sesiones/actual')->assertUnauthorized();
+        $this->olvidarAutenticacion();
+        $this->withToken($app)->getJson('/api/v1/sesiones/actual')->assertOk();
     }
 
     public function test_un_socio_dado_de_baja_no_puede_ingresar(): void
@@ -126,7 +217,7 @@ class SesionApiTest extends TestCase
         $this->socioConCuenta('lramirez');
         $token = $this->ingresar('lramirez')->json('data.token');
 
-        $this->travel(config('sanctum.expiration') + 1)->minutes();
+        $this->travel(config('sanctum.vigencia.app') + 1)->minutes();
 
         $this->withToken($token)
             ->getJson('/api/v1/cuenta')
@@ -248,11 +339,16 @@ class SesionApiTest extends TestCase
         ])->fresh();
     }
 
-    private function ingresar(string $nombre, string $clave = self::CLAVE, string $dispositivo = 'Pixel de prueba')
-    {
+    private function ingresar(
+        string $nombre,
+        string $clave = self::CLAVE,
+        string $dispositivo = 'Pixel de prueba',
+        string $cliente = 'app',
+    ) {
         return $this->postJson('/api/v1/sesiones', [
             'nombre_usuario' => $nombre,
             'password' => $clave,
+            'cliente' => $cliente,
             'dispositivo' => $dispositivo,
         ]);
     }

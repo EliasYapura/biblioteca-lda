@@ -39,7 +39,7 @@ void main() {
   );
 
   group('ingreso', () {
-    test('envía las credenciales y el dispositivo, y guarda el token', () async {
+    test('envía las credenciales, el cliente y el dispositivo, y guarda el token', () async {
       final sesion = await repositorio().ingresar(nombreUsuario: ' lramirez ', password: 'clave');
 
       expect(servidor.ultimo.method, 'POST');
@@ -47,6 +47,7 @@ void main() {
       expect(jsonDecode(servidor.ultimo.body), {
         'nombre_usuario': 'lramirez',
         'password': 'clave',
+        'cliente': 'app',
         'dispositivo': 'Pixel de prueba',
       });
       expect(await almacen.leerToken(), servidor.tokenVigente);
@@ -73,13 +74,17 @@ void main() {
       expect(await almacen.leerToken(), isNull);
     });
 
-    test('el personal recibe un acceso denegado y no un token', () async {
+    test('al personal se le cierra en el acto la sesión que abrió la API', () async {
       await expectLater(
         repositorio().ingresar(nombreUsuario: 'admin', password: 'clave'),
         throwsA(isA<AccesoDenegadoExcepcion>().having((e) => e.codigo, 'codigo', 'solo_socios')),
       );
 
       expect(await almacen.leerToken(), isNull);
+      // El token se revocó en el servidor, no sólo en el teléfono.
+      expect(servidor.pedidos.last.method, 'DELETE');
+      expect(servidor.pedidos.last.url.path, '/api/v1/sesiones/actual');
+      expect(servidor.tokenVigente, isNull);
     });
   });
 
@@ -310,12 +315,29 @@ class _ServidorSimulado {
         if (cuerpo['password'] != 'clave') {
           return _json(401, {'mensaje': 'Usuario o contraseña incorrectos, o usuario inactivo.', 'codigo': 'credenciales_invalidas'});
         }
-        if (cuerpo['nombre_usuario'] == 'admin') {
-          return _json(403, {'mensaje': 'La aplicación es para socios.', 'codigo': 'solo_socios'});
-        }
         tokenVigente = '${++_emitidos}|token-de-prueba';
+        // Como el servidor real: el personal también recibe un token, pero sin el
+        // permiso de cuenta propia.
+        if (cuerpo['nombre_usuario'] == 'admin') {
+          return _json(201, {
+            'data': {
+              'token': tokenVigente,
+              'tipo': 'Bearer',
+              'vence_el': '2026-11-15T10:00:00-03:00',
+              'usuario': {..._usuario(), 'nombre_usuario': 'admin', 'rol': 'administrador', 'id_socio': null},
+              'socio': null,
+              'permisos': ['circulacion.consultar', 'socios.gestionar', 'usuarios.gestionar'],
+            },
+          });
+        }
         return _json(201, {
-          'data': {'token': tokenVigente, 'tipo': 'Bearer', 'vence_el': '2026-11-15T10:00:00-03:00', ..._cuenta()},
+          'data': {
+            'token': tokenVigente,
+            'tipo': 'Bearer',
+            'vence_el': '2026-11-15T10:00:00-03:00',
+            ..._cuenta(),
+            'permisos': ['circulacion.consultar', 'cuenta.propia'],
+          },
         });
 
       case ('POST', 'registro/verificacion'):

@@ -27,15 +27,6 @@ class ApiException extends RuntimeException
         return new self(401, 'credenciales_invalidas', 'Usuario o contraseña incorrectos, o usuario inactivo.');
     }
 
-    public static function soloSocios(): self
-    {
-        return new self(
-            403,
-            'solo_socios',
-            'La aplicación es para socios. El personal de la biblioteca trabaja desde el sistema web.',
-        );
-    }
-
     public static function cuentaInhabilitada(): self
     {
         return new self(403, 'cuenta_inhabilitada', 'La cuenta de socio no está habilitada. Consultar en la biblioteca.');

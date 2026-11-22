@@ -107,13 +107,7 @@ class SesionRepositorioLocal implements SesionRepositorio {
     if (!usuario.activo) throw const CredencialesInvalidasExcepcion();
 
     // Sólo después de validar la contraseña se informa por qué no puede entrar.
-    if (!usuario.esSocio) {
-      throw const AccesoDenegadoExcepcion(
-        'solo_socios',
-        'La aplicación es para socios. El personal de la biblioteca trabaja desde el '
-            'sistema web.',
-      );
-    }
+    if (!usuario.esSocio) throw AccesoDenegadoExcepcion.soloSocios;
 
     final sesion = _armarSesion(usuario);
     if (sesion == null) {

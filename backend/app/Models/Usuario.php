@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Permiso;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,8 +13,8 @@ use Laravel\Sanctum\HasApiTokens;
  * Usuario del sistema. Reemplaza al modelo "User" por defecto de Laravel
  * para conservar la tabla "usuarios" del esquema original.
  *
- * El sistema web autentica por sesión; la aplicación móvil, por token de Sanctum
- * (ver routes/api.php).
+ * La aplicación móvil y la interfaz web se autentican con tokens de Sanctum (ver
+ * routes/api.php y docs/api-contrato.md).
  */
 class Usuario extends Authenticatable
 {
@@ -75,25 +76,53 @@ class Usuario extends Authenticatable
     }
 
     /**
-     * Revoca todos los tokens de la aplicación móvil: cierra la sesión en todos los
-     * dispositivos. Se usa al cambiar la contraseña, al dar de baja la cuenta o al
-     * quitarle el rol de socio.
+     * Revoca todos los tokens del usuario: cierra la sesión en la aplicación y en el
+     * navegador. Se usa al cambiar la contraseña desde la administración, al dar de baja
+     * la cuenta y al cambiarle el rol o el socio vinculado.
      */
-    public function cerrarSesionesDeLaApp(): void
+    public function cerrarSesiones(): void
     {
         $this->tokens()->delete();
     }
 
+    // ====================================
+    // PERMISOS
+    // ====================================
+
     /**
-     * `true` si la cuenta puede usar la aplicación móvil: usuario activo, con rol socio
-     * y vinculado a un socio que no fue dado de baja.
+     * Permisos que tiene hoy el usuario (App\Support\Permiso).
      *
-     * Un socio suspendido sí puede: entra y consulta, aunque no pueda operar.
+     * Salen del rol, que se lee de la base en cada pedido: un cambio de rol o una baja se
+     * aplican en el pedido siguiente aunque el token siga vigente. Una cuenta inactiva no
+     * tiene ninguno, y un socio sin ficha o con la ficha dada de baja tampoco.
+     *
+     * @return list<string>
      */
-    public function puedeUsarLaApp(): bool
+    public function permisos(): array
     {
-        return $this->activo
-            && $this->esSocio()
+        if (! $this->activo) {
+            return [];
+        }
+
+        if ($this->esSocio() && ! $this->tieneFichaActiva()) {
+            return [];
+        }
+
+        return Permiso::delRol($this->rol);
+    }
+
+    public function tienePermiso(string $permiso): bool
+    {
+        return in_array($permiso, $this->permisos(), true);
+    }
+
+    /**
+     * `true` si la cuenta es de socio y está vinculada a una ficha que no fue dada de
+     * baja. Un socio suspendido sí la tiene: entra y consulta, aunque no pueda operar.
+     */
+    public function tieneFichaActiva(): bool
+    {
+        return $this->esSocio()
             && $this->socio !== null
             && $this->socio->activo;
     }

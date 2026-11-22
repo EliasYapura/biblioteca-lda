@@ -81,6 +81,7 @@ class RegistroApiTest extends TestCase
         $this->postJson('/api/v1/sesiones', [
             'nombre_usuario' => 'mquiroga',
             'password' => 'clave-nueva',
+            'cliente' => 'app',
             'dispositivo' => 'Pixel de prueba',
         ])->assertCreated();
     }

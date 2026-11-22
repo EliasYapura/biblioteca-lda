@@ -21,6 +21,7 @@ class UsuarioFactory extends Factory
             'password_hash' => static::$password ??= Hash::make('password'),
             'rol' => Usuario::ROL_OPERADOR,
             'id_socio' => null,
+            'activo' => true,
         ];
     }
 

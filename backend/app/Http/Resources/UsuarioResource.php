@@ -20,6 +20,7 @@ class UsuarioResource extends JsonResource
             'nombre_usuario' => $this->nombre_usuario,
             'rol' => $this->rol,
             'id_socio' => $this->id_socio,
+            'activo' => (bool) $this->activo,
             'fecha_creacion' => $this->fecha_creacion?->toIso8601String(),
         ];
     }

@@ -7,6 +7,10 @@ import '../repositorios/sesion_repositorio.dart';
 import 'almacen_credenciales.dart';
 import 'cliente_api.dart';
 
+/// Permiso que la API da a los socios con la ficha activa (docs/api-contrato.md, 3). Sin
+/// él no hay nada que la aplicación pueda mostrar.
+const String permisoCuentaPropia = 'cuenta.propia';
+
 /// Acceso y registro sobre la API, con un token de Sanctum por dispositivo.
 ///
 /// El token se guarda en el [AlmacenCredenciales] y el [ClienteApi] lo toma de ahí en
@@ -67,12 +71,22 @@ class SesionRepositorioApi implements SesionRepositorio {
       cuerpo: {
         'nombre_usuario': nombreUsuario.trim(),
         'password': password,
+        'cliente': 'app',
         'dispositivo': await _almacen.nombreDispositivo(),
       },
     );
 
     final datos = json['data'] as Map<String, dynamic>;
     await _almacen.guardarToken(datos['token'] as String);
+
+    // La API acepta las cuentas del personal, pero la aplicación es para socios: sin el
+    // permiso de cuenta propia, se cierra en el acto la sesión recién abierta.
+    final permisos = (datos['permisos'] as List<dynamic>? ?? const []).cast<String>();
+    if (!permisos.contains(permisoCuentaPropia)) {
+      await _cerrarEnElServidor();
+      await _almacen.borrarToken();
+      throw AccesoDenegadoExcepcion.soloSocios;
+    }
 
     final sesion = _desdeJson(datos);
     _publicar(sesion);
@@ -113,18 +127,22 @@ class SesionRepositorioApi implements SesionRepositorio {
 
   @override
   Future<void> cerrarSesion() async {
+    await _cerrarEnElServidor();
+    await descartar();
+  }
+
+  /// Revoca en el servidor el token guardado. Si no se puede, el token queda vivo hasta
+  /// que venza, pero se borra igual del teléfono: nadie puede usarlo desde acá.
+  Future<void> _cerrarEnElServidor() async {
     try {
       await _api.delete('sesiones/actual');
     } on SinConexionExcepcion {
-      // El token queda vivo en el servidor hasta que venza, pero ya no está en el
-      // teléfono: nadie puede usarlo desde acá.
+      // Sin red no hay cómo avisar.
     } on SesionVencidaExcepcion {
       // Ya no valía.
     } on ErrorServidorExcepcion {
       // Igual se cierra en el teléfono.
     }
-
-    await descartar();
   }
 
   /// Publica primero y borra después: así quien escucha se entera antes de que la

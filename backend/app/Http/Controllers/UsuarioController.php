@@ -88,7 +88,7 @@ class UsuarioController extends Controller
         // Si deja de ser socio o pasa a otra ficha, las sesiones abiertas en la
         // aplicación no pueden seguir mostrando los datos de la ficha anterior.
         if ($seVinculaAOtroSocio) {
-            $usuario->cerrarSesionesDeLaApp();
+            $usuario->cerrarSesiones();
         }
 
         return redirect()->route('usuarios.index')->with('success', 'Usuario actualizado exitosamente.');
@@ -104,7 +104,7 @@ class UsuarioController extends Controller
         $usuario->forceFill(['password_hash' => Hash::make($request->validated('password'))])->save();
 
         // Una contraseña nueva cierra las sesiones de la aplicación abiertas con la anterior.
-        $usuario->cerrarSesionesDeLaApp();
+        $usuario->cerrarSesiones();
 
         return redirect()->route('usuarios.index')->with('success', "Contraseña de \"{$usuario->nombre_usuario}\" actualizada.");
     }
@@ -116,7 +116,7 @@ class UsuarioController extends Controller
         }
 
         $usuario->forceFill(['activo' => false])->save();
-        $usuario->cerrarSesionesDeLaApp();
+        $usuario->cerrarSesiones();
 
         return redirect()->route('usuarios.index')->with('success', "Usuario \"{$usuario->nombre_usuario}\" dado de baja.");
     }
