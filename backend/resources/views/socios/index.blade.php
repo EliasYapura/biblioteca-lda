@@ -99,6 +99,5 @@
         'pregunta' => '¿Dar de baja al socio',
         'boton' => 'Confirmar Baja',
         'metodo' => 'DELETE',
-        'api' => true,
     ])
 @endsection

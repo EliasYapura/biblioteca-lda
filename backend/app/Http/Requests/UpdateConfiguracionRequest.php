@@ -3,13 +3,14 @@
 namespace App\Http\Requests;
 
 use App\Models\Configuracion;
+use App\Support\Permiso;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateConfiguracionRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('gestionar-usuarios');
+        return $this->user()->tienePermiso(Permiso::CONFIGURACION_GESTIONAR);
     }
 
     public function rules(): array

@@ -1,6 +1,6 @@
 /**
  * Modales de confirmación que se resuelven por la API:
- *   - con motivo (partials/modal-motivo con `api`): bajas, cancelaciones, levantar una
+ *   - con motivo (partials/modal-motivo): bajas, cancelaciones, levantar una
  *     sanción, rechazar una solicitud;
  *   - sin motivo (partials/modal-confirmar): dar de baja o reactivar un usuario.
  *

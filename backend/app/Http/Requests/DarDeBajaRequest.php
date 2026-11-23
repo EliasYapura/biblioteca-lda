@@ -12,7 +12,9 @@ class DarDeBajaRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('gestionar-biblioteca');
+        // La comparten socios, libros y ejemplares, con permisos distintos: lo pide cada
+        // ruta de la API (routes/api.php).
+        return true;
     }
 
     public function rules(): array

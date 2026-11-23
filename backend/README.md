@@ -1,8 +1,9 @@
 # Biblioteca UNPA-UACO — Backend Laravel (Etapa 1)
 
 Migración a **Laravel 12** del Sistema de Gestión de Biblioteca desarrollado en Laboratorio de
-Programación. Frontend íntegramente en **Blade + Bootstrap 5.3**, autenticación por sesión y
-autorización por rol con **Gates**.
+Programación. Frontend en **Blade + Bootstrap 5.3** que, desde la etapa 3, obtiene y modifica sus
+datos sólo por la API `/api/v1` con tokens de **Sanctum** (el mismo ingreso que la aplicación
+Flutter), y autorización por permisos de cada rol con **Gates** y **Policies**.
 
 ## Requisitos
 
@@ -136,8 +137,9 @@ app/
 ├── Support/DiasHabiles.php                 # migración de utils/fecha_helper.php
 └── Support/ErroresApi.php                  # formato único de errores de la API
 resources/views/                            # Blade: layouts, partials y una carpeta por módulo
-resources/js/circulacion.js                 # búsqueda dinámica de socio/libro/ejemplar
-routes/web.php                              # rutas RESTful agrupadas por permiso
+resources/js/api/                           # cliente de la API y sesión del navegador (sessionStorage)
+resources/js/paginas/                       # un script por página: pide los datos a la API
+routes/web.php                              # páginas (sólo el diseño, sin sesión)
 routes/api.php                              # API /api/v1: públicos y protegidos por token
 tests/                                      # Feature + Unit
 ```

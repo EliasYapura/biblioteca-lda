@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\Permiso;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -14,7 +15,7 @@ class ResolverSolicitudRenovacionRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('gestionar-biblioteca');
+        return $this->user()->tienePermiso(Permiso::SOLICITUDES_RESOLVER);
     }
 
     public function rules(): array

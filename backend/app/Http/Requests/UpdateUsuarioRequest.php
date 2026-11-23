@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Usuario;
+use App\Support\Permiso;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -13,7 +14,7 @@ class UpdateUsuarioRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('gestionar-usuarios');
+        return $this->user()->tienePermiso(Permiso::USUARIOS_GESTIONAR);
     }
 
     protected function prepareForValidation(): void

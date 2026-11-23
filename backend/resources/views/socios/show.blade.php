@@ -171,6 +171,5 @@
         'boton' => 'Levantar sanción',
         'metodo' => 'DELETE',
         'color' => 'success',
-        'api' => true,
     ])
 @endsection

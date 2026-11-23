@@ -30,5 +30,4 @@
     'pregunta' => '¿Cancelar la reserva',
     'boton' => 'Confirmar Cancelación',
     'metodo' => 'POST',
-    'api' => true,
 ])

@@ -211,12 +211,13 @@ class SuspensionTest extends TestCase
 
     public function test_el_operador_no_puede_cambiar_la_configuracion(): void
     {
-        // Igual que el resto del sistema: sin permiso se vuelve al inicio con un
-        // aviso, en lugar de mostrar una pantalla de error.
-        $this->actingAs(Usuario::factory()->operador()->create())
-            ->get(route('configuracion.edit'))
-            ->assertRedirect(route('dashboard'))
-            ->assertSessionHas('error');
+        // La página pide el permiso (sin él, marco.js vuelve al inicio con un aviso) y la
+        // API rechaza el cambio.
+        $this->get(route('configuracion.edit'))->assertSee('data-permiso="configuracion.gestionar"', false);
+
+        $this->withToken(Usuario::factory()->operador()->create()->createToken('web: prueba')->plainTextToken)
+            ->patchJson('/api/v1/configuracion', ['suspension_dias' => 99])
+            ->assertForbidden();
 
         $this->assertDatabaseMissing('configuraciones', [
             'clave' => Configuracion::SUSPENSION_DIAS,

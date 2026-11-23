@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\Permiso;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -11,7 +12,7 @@ class CambiarPasswordRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('gestionar-usuarios');
+        return $this->user()->tienePermiso(Permiso::USUARIOS_GESTIONAR);
     }
 
     public function rules(): array

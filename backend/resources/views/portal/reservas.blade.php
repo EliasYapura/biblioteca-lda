@@ -139,6 +139,5 @@
         'cerrar' => 'Volver',
         'motivoOpcional' => true,
         'metodo' => 'POST',
-        'api' => true,
     ])
 @endsection

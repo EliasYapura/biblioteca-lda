@@ -106,6 +106,5 @@
         'pregunta' => 'Rechazar la solicitud de renovación de',
         'boton' => 'Rechazar solicitud',
         'metodo' => 'POST',
-        'api' => true,
     ])
 @endsection

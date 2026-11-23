@@ -46,13 +46,10 @@
             @endforeach
 
             <li class="nav-item mt-3">
-                {{-- marco.js cierra primero la sesión de la API (DELETE /sesiones/actual). --}}
-                <form method="POST" action="{{ route('logout') }}" data-cerrar-sesion>
-                    @csrf
-                    <button type="submit" class="nav-link text-danger border-0 bg-transparent w-100 text-start">
-                        <i class="bi bi-box-arrow-right me-2"></i> Cerrar Sesión
-                    </button>
-                </form>
+                {{-- marco.js revoca el token (DELETE /api/v1/sesiones/actual) y va al ingreso. --}}
+                <button type="button" class="nav-link text-danger border-0 bg-transparent w-100 text-start" data-cerrar-sesion>
+                    <i class="bi bi-box-arrow-right me-2"></i> Cerrar Sesión
+                </button>
             </li>
         </ul>
     </div>

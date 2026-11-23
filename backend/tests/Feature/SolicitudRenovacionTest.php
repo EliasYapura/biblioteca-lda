@@ -208,14 +208,18 @@ class SolicitudRenovacionTest extends TestCase
         $servicio->aprobar($solicitud, Usuario::factory()->operador()->create()->id_usuario);
     }
 
-    public function test_el_socio_no_puede_entrar_a_la_bandeja_del_personal(): void
+    public function test_el_socio_no_puede_usar_la_bandeja_del_personal(): void
     {
-        [$usuarioSocio] = $this->socioConPrestamo();
+        [$usuarioSocio, $prestamo] = $this->socioConPrestamo();
+        $solicitud = app(SolicitudRenovacionService::class)->solicitar($prestamo);
 
-        $this->actingAs($usuarioSocio)
-            ->get(route('solicitudes.index'))
-            ->assertRedirect(route('dashboard'))
-            ->assertSessionHas('error');
+        // La página pide el permiso, que el socio no tiene (marco.js lo devuelve al inicio)…
+        $this->get(route('solicitudes.index'))->assertSee('data-permiso="solicitudes.resolver"', false);
+
+        // …y la API no le resuelve solicitudes.
+        $this->comoSocio($usuarioSocio)
+            ->postJson("/api/v1/solicitudes-renovacion/{$solicitud->id_solicitud}/aprobacion")
+            ->assertForbidden();
     }
 
     public function test_la_bandeja_lista_las_pendientes_por_la_api(): void

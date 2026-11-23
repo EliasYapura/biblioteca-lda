@@ -171,6 +171,5 @@
         'pregunta' => '¿Dar de baja el ejemplar',
         'boton' => 'Confirmar Baja',
         'metodo' => 'DELETE',
-        'api' => true,
     ])
 @endsection

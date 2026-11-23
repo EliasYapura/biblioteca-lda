@@ -106,6 +106,5 @@
         'pregunta' => '¿Dar de baja el libro',
         'boton' => 'Confirmar Baja',
         'metodo' => 'DELETE',
-        'api' => true,
     ])
 @endsection

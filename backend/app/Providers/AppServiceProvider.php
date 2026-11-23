@@ -42,12 +42,6 @@ class AppServiceProvider extends ServiceProvider
             Gate::define($permiso, fn (Usuario $usuario) => $usuario->tienePermiso($permiso));
         }
 
-        // Gates de las páginas web, que todavía se autentican con la sesión de Laravel.
-        // Se expresan con los mismos permisos para que la regla esté en un solo lugar.
-        Gate::define('gestionar-biblioteca', fn (Usuario $usuario) => $usuario->tienePermiso(Permiso::SOCIOS_GESTIONAR));
-        Gate::define('gestionar-usuarios', fn (Usuario $usuario) => $usuario->tienePermiso(Permiso::USUARIOS_GESTIONAR));
-        Gate::define('portal-socio', fn (Usuario $usuario) => $usuario->esSocio() && $usuario->id_socio !== null);
-
         // Un token de un usuario dado de baja deja de servir en el pedido siguiente: la
         // API responde 401, aunque el token no haya vencido ni se haya revocado.
         Sanctum::authenticateAccessTokensUsing(

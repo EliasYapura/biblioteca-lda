@@ -10,7 +10,7 @@
  * - Cierra la sesión con DELETE /sesiones/actual.
  */
 
-import { api, irAlIngreso, pedir } from '../api/cliente';
+import { api, irAlIngreso, pedir, RUTA_INGRESO } from '../api/cliente';
 import { actualizarSesion, borrarSesion, dejarAviso, obtenerSesion, tienePermiso, tomarAviso } from '../api/sesion';
 import { mostrarAviso } from '../ui/avisos';
 
@@ -104,10 +104,9 @@ function mostrarAvisoPendiente() {
 }
 
 function conectarCierreDeSesion() {
-    document.querySelectorAll('form[data-cerrar-sesion]').forEach((formulario) => {
-        formulario.addEventListener('submit', async (evento) => {
-            evento.preventDefault();
-            formulario.querySelector('[type="submit"]').disabled = true;
+    document.querySelectorAll('[data-cerrar-sesion]').forEach((boton) => {
+        boton.addEventListener('click', async () => {
+            boton.disabled = true;
 
             try {
                 await pedir('DELETE', '/sesiones/actual', { irAlIngresoSiVence: false });
@@ -115,10 +114,8 @@ function conectarCierreDeSesion() {
                 // Si el token ya no servía, la sesión ya estaba cerrada en el servidor.
             }
             borrarSesion();
-
-            // PUENTE TRANSITORIO: el formulario cierra también la sesión de Laravel. Cuando
-            // se quite, alcanza con ir a la página de ingreso.
-            formulario.submit();
+            dejarAviso('Sesión cerrada correctamente.', 'success');
+            window.location.replace(RUTA_INGRESO);
         });
     });
 }

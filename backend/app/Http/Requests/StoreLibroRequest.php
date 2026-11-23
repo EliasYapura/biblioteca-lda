@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Http\Requests\Concerns\ValidaDatosDeCatalogo;
 use App\Models\Libro;
+use App\Support\Permiso;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -17,7 +18,7 @@ class StoreLibroRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return $this->user()->can('gestionar-biblioteca');
+        return $this->user()->tienePermiso(Permiso::LIBROS_GESTIONAR);
     }
 
     public function rules(): array

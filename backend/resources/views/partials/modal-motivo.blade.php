@@ -1,16 +1,15 @@
 {{--
-    Modal de confirmación que exige un motivo (bajas lógicas, cancelaciones, levantar sanción).
-    Parámetros: $id, $titulo, $pregunta, $boton, $metodo (POST/DELETE), $color (danger/warning/success)
-    y opcionalmente $action (si no se indica, la toma del botón que abre el modal: data-action)
-    y $motivoOpcional (true cuando el motivo no es obligatorio, como al cancelar el socio) y
-    $cerrar (texto del botón que cierra sin confirmar; por defecto "Cancelar").
+    Modal de confirmación que pide un motivo (bajas, cancelaciones, levantar una sanción,
+    rechazar una solicitud). Lo resuelve la API (resources/js/ui/confirmacion.js), con la
+    ruta que indica el botón que lo abre en data-ruta.
 
-    Con $api = true el formulario no se envía al servidor web: lo resuelve la API
-    (resources/js/ui/confirmacion.js), con la ruta que indica el botón en data-ruta.
+    Parámetros: $id, $titulo, $pregunta, $boton, $metodo (POST/DELETE), $color
+    (danger/warning/success) y, opcionales, $nombre, $motivoOpcional (true cuando el motivo
+    no es obligatorio, como al cancelar el socio) y $cerrar (texto del botón que cierra sin
+    confirmar; por defecto "Cancelar").
 --}}
 @php($color ??= 'danger')
 @php($motivoOpcional ??= false)
-@php($api ??= false)
 
 <div class="modal fade" id="{{ $id }}" tabindex="-1" aria-labelledby="{{ $id }}-titulo" aria-hidden="true">
     <div class="modal-dialog">
@@ -19,15 +18,7 @@
                 <h5 class="modal-title" id="{{ $id }}-titulo">{{ $titulo }}</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-            @if ($api)
-                <form data-confirmacion-api data-metodo="{{ $metodo ?? 'POST' }}">
-            @else
-                <form method="POST" action="{{ $action ?? '#' }}">
-                @csrf
-                @if (($metodo ?? 'POST') !== 'POST')
-                    @method($metodo)
-                @endif
-            @endif
+            <form data-confirmacion-api data-metodo="{{ $metodo ?? 'POST' }}">
                 <div class="modal-body">
                     <div class="alert alert-warning">
                         <i class="bi bi-exclamation-triangle"></i>

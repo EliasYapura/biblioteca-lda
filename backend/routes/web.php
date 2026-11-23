@@ -14,101 +14,86 @@ use App\Http\Controllers\SolicitudRenovacionController;
 use App\Http\Controllers\UsuarioController;
 use Illuminate\Support\Facades\Route;
 
-// ====================================
-// AUTENTICACIÓN
-// ====================================
-// El ingreso es por la API (POST /api/v1/sesiones). La página se muestra siempre, aunque
-// haya una sesión abierta: el token vive en la pestaña, y una pestaña nueva no lo tiene.
+/*
+|--------------------------------------------------------------------------
+| Páginas de la interfaz web
+|--------------------------------------------------------------------------
+|
+| Sólo devuelven el diseño (Blade): no traen datos ni ejecutan operaciones, y por eso no
+| piden sesión. Todo lo demás va por la API (routes/api.php) con el token que el navegador
+| guarda en sessionStorage (docs/api-contrato.md, 1.4).
+|
+| Cada página declara el permiso que necesita (@section('permiso')). Sin token, el
+| navegador va a la página de ingreso; sin el permiso, al inicio
+| (resources/js/paginas/marco.js). Eso es comodidad, no seguridad: los datos los protege
+| el permiso de cada endpoint de la API.
+|
+*/
+
+// El ingreso es por la API (POST /api/v1/sesiones).
 Route::get('/login', [AuthController::class, 'create'])->name('login');
 
-// PUENTE TRANSITORIO (ver AuthController): abre y cierra la sesión de Laravel que todavía
-// usan las páginas que no pasaron a la API.
-Route::post('/login/puente', [AuthController::class, 'puente'])
-    ->middleware(['auth:sanctum', 'throttle:10,1'])
-    ->name('login.puente');
+Route::get('/', DashboardController::class)->name('dashboard');
 
-Route::middleware('auth')->group(function () {
-    Route::post('/logout', [AuthController::class, 'destroy'])->name('logout');
+// ====================================
+// ADMINISTRADOR Y OPERADOR
+// ====================================
+Route::resource('socios', SocioController::class)
+    ->only(['index', 'create', 'show', 'edit'])
+    ->whereNumber('socio');
 
-    Route::get('/', DashboardController::class)->name('dashboard');
+Route::resource('libros', LibroController::class)
+    ->only(['index', 'create', 'show', 'edit'])
+    ->whereNumber('libro');
+Route::get('libros/{libro}/ejemplares', [EjemplarController::class, 'index'])
+    ->whereNumber('libro')
+    ->name('libros.ejemplares.index');
 
-    // ====================================
-    // ADMINISTRADOR Y OPERADOR
-    // ====================================
-    Route::middleware('can:gestionar-biblioteca')->group(function () {
-        // Socios (+ gestión de sanciones): sólo las páginas. Los datos, las imágenes del
-        // DNI y las operaciones van por la API (/api/v1/socios).
-        Route::resource('socios', SocioController::class)
-            ->only(['index', 'create', 'show', 'edit'])
-            ->whereNumber('socio');
+Route::resource('prestamos', PrestamoController::class)
+    ->only(['index', 'create', 'show'])
+    ->whereNumber('prestamo');
+Route::get('prestamos/{prestamo}/devolucion', [PrestamoController::class, 'devolucion'])
+    ->whereNumber('prestamo')
+    ->name('prestamos.devolucion');
 
-        // Libros y ejemplares: sólo las páginas. Los datos, la portada y las operaciones
-        // van por la API (/api/v1/libros y /api/v1/ejemplares).
-        Route::resource('libros', LibroController::class)
-            ->only(['index', 'create', 'show', 'edit'])
-            ->whereNumber('libro');
-        Route::get('libros/{libro}/ejemplares', [EjemplarController::class, 'index'])
-            ->whereNumber('libro')
-            ->name('libros.ejemplares.index');
+Route::resource('reservas', ReservaController::class)
+    ->only(['index', 'create', 'show'])
+    ->whereNumber('reserva');
 
-        // Préstamos: sólo las páginas. El alta, la devolución y la renovación van por la
-        // API (/api/v1/prestamos).
-        Route::resource('prestamos', PrestamoController::class)
-            ->only(['index', 'create', 'show'])
-            ->whereNumber('prestamo');
-        Route::get('prestamos/{prestamo}/devolucion', [PrestamoController::class, 'devolucion'])
-            ->whereNumber('prestamo')
-            ->name('prestamos.devolucion');
+// Solicitudes de renovación pedidas por los socios desde la aplicación móvil.
+Route::get('solicitudes-renovacion', [SolicitudRenovacionController::class, 'index'])
+    ->name('solicitudes.index');
 
-        // Reservas: sólo las páginas. El alta, el retiro y la cancelación van por la API
-        // (/api/v1/reservas).
-        Route::resource('reservas', ReservaController::class)
-            ->only(['index', 'create', 'show'])
-            ->whereNumber('reserva');
+// Los informes son filtros de /api/v1/prestamos y /api/v1/reservas.
+Route::prefix('informes')->name('informes.')->controller(InformeController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('prestamos-por-vencer', 'prestamosPorVencer')->name('por-vencer');
+    Route::get('prestamos-vencidos', 'prestamosVencidos')->name('vencidos');
+    Route::get('reservas-del-dia', 'reservasDelDia')->name('reservas-dia');
+    Route::get('historial', 'historial')->name('historial');
+});
 
-        // Solicitudes de renovación pedidas por los socios desde la aplicación móvil: sólo
-        // la bandeja. La aprobación y el rechazo van por la API (/api/v1/solicitudes-renovacion).
-        Route::get('solicitudes-renovacion', [SolicitudRenovacionController::class, 'index'])
-            ->name('solicitudes.index');
+// ====================================
+// SOLO ADMINISTRADOR
+// ====================================
+Route::get('configuracion', [ConfiguracionController::class, 'edit'])
+    ->name('configuracion.edit');
 
-        // Informes
-        Route::prefix('informes')->name('informes.')->controller(InformeController::class)->group(function () {
-            Route::get('/', 'index')->name('index');
-            Route::get('prestamos-por-vencer', 'prestamosPorVencer')->name('por-vencer');
-            Route::get('prestamos-vencidos', 'prestamosVencidos')->name('vencidos');
-            Route::get('reservas-del-dia', 'reservasDelDia')->name('reservas-dia');
-            Route::get('historial', 'historial')->name('historial');
-        });
-    });
+Route::resource('usuarios', UsuarioController::class)
+    ->only(['index', 'create', 'show', 'edit'])
+    ->whereNumber('usuario');
+Route::get('usuarios/{usuario}/password', [UsuarioController::class, 'editPassword'])
+    ->whereNumber('usuario')
+    ->name('usuarios.password.edit');
 
-    // ====================================
-    // SOLO ADMINISTRADOR
-    // ====================================
-    Route::middleware('can:gestionar-usuarios')->group(function () {
-        // Parámetros de la biblioteca y usuarios: sólo las páginas. Los datos y las
-        // operaciones van por la API (/api/v1/configuracion y /api/v1/usuarios).
-        Route::get('configuracion', [ConfiguracionController::class, 'edit'])
-            ->name('configuracion.edit');
-
-        Route::resource('usuarios', UsuarioController::class)
-            ->only(['index', 'create', 'show', 'edit'])
-            ->whereNumber('usuario');
-        Route::get('usuarios/{usuario}/password', [UsuarioController::class, 'editPassword'])
-            ->whereNumber('usuario')
-            ->name('usuarios.password.edit');
-    });
-
-    // ====================================
-    // PORTAL DEL SOCIO
-    // ====================================
-    // Sólo las páginas: los datos y las operaciones van por la API con el token del socio,
-    // los mismos endpoints que usa la aplicación (/api/v1/cuenta, /prestamos, /reservas…).
-    Route::middleware('can:portal-socio')->prefix('mi-cuenta')->name('portal.')
-        ->controller(PortalSocioController::class)->group(function () {
-            Route::get('perfil', 'perfil')->name('perfil');
-            Route::get('password', 'editPassword')->name('perfil.password.edit');
-            Route::get('prestamos', 'prestamos')->name('prestamos');
-            Route::get('reservas', 'reservas')->name('reservas.index');
-            Route::get('reservas/nueva', 'createReserva')->name('reservas.create');
-        });
+// ====================================
+// PORTAL DEL SOCIO
+// ====================================
+// Usa los mismos endpoints que la aplicación (/api/v1/cuenta, /prestamos, /reservas…).
+Route::prefix('mi-cuenta')->name('portal.')->controller(PortalSocioController::class)->group(function () {
+    Route::get('perfil', 'perfil')->name('perfil');
+    Route::get('password', 'editPassword')->name('perfil.password.edit');
+    Route::get('prestamos', 'prestamos')->name('prestamos');
+    Route::get('reservas', 'reservas')->name('reservas.index');
+    Route::get('reservas/nueva', 'createReserva')->name('reservas.create');
 });

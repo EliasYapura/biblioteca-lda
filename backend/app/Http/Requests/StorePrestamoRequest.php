@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Prestamo;
+use App\Support\Permiso;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -15,7 +16,7 @@ class StorePrestamoRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('gestionar-biblioteca');
+        return $this->user()->tienePermiso(Permiso::PRESTAMOS_GESTIONAR);
     }
 
     public function rules(): array

@@ -55,7 +55,9 @@ Instrucciones completas de instalación, configuración, ejecución y pruebas en
 
 - Sin credenciales en el repositorio: la configuración va en `backend/.env` (ignorado por Git).
 - Datos de demostración ficticios (seeders).
-- CSRF, Form Requests, `$fillable`, escape automático de Blade y consultas con Eloquent.
+- Form Requests, `$fillable`, escape automático de Blade, textos de la API puestos con
+  `textContent` y consultas con Eloquent. La interfaz web no usa cookies de sesión: el token va
+  en el encabezado `Authorization`, así que no hay pedidos falsificables desde otro sitio (CSRF).
 - API con tokens de Sanctum por dispositivo, guardados cifrados en el teléfono; las reglas de
   negocio y el acceso a los datos de cada socio los decide siempre el servidor.
 

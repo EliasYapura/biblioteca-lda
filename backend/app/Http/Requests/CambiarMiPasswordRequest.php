@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\Permiso;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -12,7 +13,7 @@ class CambiarMiPasswordRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('portal-socio');
+        return $this->user()->tienePermiso(Permiso::CUENTA_PROPIA);
     }
 
     public function rules(): array

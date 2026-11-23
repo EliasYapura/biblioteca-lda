@@ -1,13 +1,19 @@
 /**
  * Página de ingreso: POST /api/v1/sesiones con cliente "web" (docs/api-contrato.md, 4.2).
+ * El token queda en sessionStorage; el servidor web no guarda ninguna sesión.
  */
 
 import { api } from '../api/cliente';
-import { abrirSesionWeb } from '../api/puente';
-import { guardarSesion, tomarAviso } from '../api/sesion';
+import { guardarSesion, obtenerSesion, tomarAviso } from '../api/sesion';
 import { limpiarErrores, mientrasEspera, mostrarAviso, mostrarError } from '../ui/avisos';
 
 const formulario = document.getElementById('form-ingreso');
+
+// Con una sesión vigente en la pestaña, no hace falta volver a ingresar. Si el token ya no
+// sirve, el inicio lo detecta con GET /sesiones/actual y vuelve acá sin sesión.
+if (obtenerSesion()) {
+    window.location.replace('/');
+}
 
 const aviso = tomarAviso();
 if (aviso) {
@@ -27,14 +33,6 @@ formulario?.addEventListener('submit', (evento) => {
                 dispositivo: nombreDelNavegador(),
             }, { conSesion: false });
 
-            // La sesión se guarda recién cuando el puente funcionó: si no, la pestaña
-            // quedaría con un token y sin la sesión web que todavía usan algunas páginas.
-            try {
-                await abrirSesionWeb(data.token);
-            } catch (error) {
-                revocar(data.token);
-                throw error;
-            }
             guardarSesion(data);
             window.location.assign('/');
         } catch (error) {
@@ -43,16 +41,6 @@ formulario?.addEventListener('submit', (evento) => {
         }
     });
 });
-
-/**
- * Revoca un token que no llegó a guardarse, para que no quede abierto en la base.
- */
-function revocar(token) {
-    fetch('/api/v1/sesiones/actual', {
-        method: 'DELETE',
-        headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
-    }).catch(() => {});
-}
 
 /**
  * Identifica el token en la base, p. ej. "Firefox en Windows". No hace falta precisión:

@@ -57,8 +57,11 @@ class ErroresApiTest extends TestCase
         Exceptions::assertReported(RuntimeException::class);
     }
 
-    public function test_el_sistema_web_sigue_redirigiendo_como_antes(): void
+    public function test_las_paginas_web_no_usan_el_formato_de_la_api(): void
     {
-        $this->get(route('dashboard'))->assertRedirect(route('login'));
+        // Las páginas sólo traen el diseño: sin sesión ni token responden igual, y es el
+        // navegador el que lleva al ingreso (resources/js/paginas/marco.js).
+        $this->get(route('dashboard'))->assertOk()->assertSee('id="panel-personal"', false);
+        $this->getJson('/api/v1/panel')->assertUnauthorized()->assertJsonPath('codigo', 'no_autenticado');
     }
 }
