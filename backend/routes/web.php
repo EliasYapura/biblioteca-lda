@@ -60,13 +60,11 @@ Route::middleware('auth')->group(function () {
             ->whereNumber('prestamo')
             ->name('prestamos.devolucion');
 
-        // Reservas
+        // Reservas: sólo las páginas. El alta, el retiro y la cancelación van por la API
+        // (/api/v1/reservas).
         Route::resource('reservas', ReservaController::class)
-            ->only(['index', 'create', 'store', 'show']);
-        Route::post('reservas/{reserva}/ejecucion', [ReservaController::class, 'ejecutar'])
-            ->name('reservas.ejecutar');
-        Route::post('reservas/{reserva}/cancelacion', [ReservaController::class, 'cancelar'])
-            ->name('reservas.cancelar');
+            ->only(['index', 'create', 'show'])
+            ->whereNumber('reserva');
 
         // Solicitudes de renovación pedidas por los socios desde la aplicación móvil
         Route::prefix('solicitudes-renovacion')->name('solicitudes.')

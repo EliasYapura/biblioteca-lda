@@ -92,7 +92,9 @@ export function marcarErrores(formulario, errores) {
 
     Object.entries(errores).forEach(([campo, mensajes]) => {
         const control = formulario.elements.namedItem(campo);
-        if (!(control instanceof HTMLElement)) {
+        // Un campo oculto (p. ej. el socio elegido en una búsqueda) no puede mostrar el error:
+        // queda para la lista del aviso.
+        if (!(control instanceof HTMLElement) || control.type === 'hidden') {
             return;
         }
 

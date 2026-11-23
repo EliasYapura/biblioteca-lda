@@ -826,7 +826,8 @@ libro y su socio, que la bandeja del personal necesita para resolver. No informa
 `id_reserva`, `id_socio`, `id_ejemplar`, `fecha_inicio` y `fecha_fin` (`AAAA-MM-DD`), `estado`
 (`pendiente` | `ejecutada` | `cancelada`), `vencida`, `fecha_retiro`, `fecha_cancelacion`,
 `motivo_cancelacion`, `fecha_creacion`, `libro` (LibroResumen), `ejemplar` (EjemplarResumen) y
-`socio` (SocioResumen, nuevo).
+`socio` (SocioResumen, nuevo). En el detalle (`GET /reservas/{id}`) agrega `id_prestamo`: el préstamo
+en que se convirtió al retirar el libro, o null.
 
 ---
 

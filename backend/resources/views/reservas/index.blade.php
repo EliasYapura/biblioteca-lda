@@ -1,6 +1,11 @@
 @extends('layouts.app')
 
 @section('title', 'Gestión de Reservas')
+@section('permiso', 'reservas.gestionar')
+
+@push('scripts')
+    @vite('resources/js/paginas/reservas/listado.js')
+@endpush
 
 @section('actions')
     <a href="{{ route('reservas.create') }}" class="btn btn-primary">
@@ -8,26 +13,21 @@
     </a>
 @endsection
 
+{{-- Sin datos: resources/js/paginas/reservas/listado.js los pide a GET /api/v1/reservas?estado=. --}}
 @section('content')
-    @error('motivo')
-        <div class="alert alert-danger">{{ $message }}</div>
-    @enderror
-
-    <ul class="nav nav-pills mb-3">
-        @foreach ($filtros as $clave => $etiqueta)
+    <ul class="nav nav-pills mb-3" id="filtros">
+        @foreach (['pendientes' => 'Pendientes', 'vencidas' => 'Vencidas', 'ejecutadas' => 'Ejecutadas', 'canceladas' => 'Canceladas', 'todas' => 'Todas'] as $clave => $etiqueta)
             <li class="nav-item">
-                <a class="nav-link @if ($filtro === $clave) active @endif" href="{{ route('reservas.index', ['filtro' => $clave]) }}">
-                    {{ $etiqueta }}
-                </a>
+                <a class="nav-link" data-filtro="{{ $clave }}" href="{{ route('reservas.index', ['filtro' => $clave]) }}">{{ $etiqueta }}</a>
             </li>
         @endforeach
     </ul>
 
     <div class="card">
         <div class="card-header">
-            <h5 class="mb-0">Reservas {{ mb_strtolower($filtros[$filtro]) }}</h5>
+            <h5 class="mb-0">Reservas <span id="titulo-filtro"></span></h5>
         </div>
-        <div class="card-body">
+        <div class="card-body" id="listado">
             <div class="table-responsive">
                 <table class="table table-hover align-middle">
                     <thead>
@@ -42,78 +42,56 @@
                             <th>Acciones</th>
                         </tr>
                     </thead>
-                    <tbody>
-                        @forelse ($reservas as $reserva)
-                            @php($vencida = $reserva->estaVencida())
-                            <tr class="{{ $vencida ? 'table-danger' : '' }}">
-                                <td>{{ $reserva->socio->nombre_completo }}</td>
-                                <td>{{ $reserva->socio->dni }}</td>
-                                <td>
-                                    <strong>{{ $reserva->ejemplar->libro->titulo }}</strong><br>
-                                    <small class="text-muted">{{ $reserva->ejemplar->libro->autor }}</small>
-                                </td>
-                                <td><code>{{ $reserva->ejemplar->codigo_ejemplar }}</code></td>
-                                <td>
-                                    {{ $reserva->fecha_inicio->format('d/m/Y') }}
-                                    @if ($reserva->estaPendiente())
-                                        <br>
-                                        @php($dias = (int) abs(today()->diffInDays($reserva->fecha_inicio)))
-                                        @if ($vencida)
-                                            <small class="text-danger fw-bold">Vencida hace {{ $dias }} día(s)</small>
-                                        @else
-                                            <small class="text-muted">{{ $dias === 0 ? 'Hoy' : "En {$dias} día(s)" }}</small>
-                                        @endif
-                                    @endif
-                                </td>
-                                <td>{{ $reserva->fecha_fin->format('d/m/Y') }}</td>
-                                <td>
-                                    <span class="badge {{ $reserva->badge_estado }}">{{ $vencida ? 'VENCIDA' : ucfirst($reserva->estado) }}</span>
-                                    @if ($reserva->fecha_retiro)
-                                        <br><small class="text-muted">Retirado: {{ $reserva->fecha_retiro->format('d/m/Y H:i') }}</small>
-                                    @elseif ($reserva->fecha_cancelacion)
-                                        <br><small class="text-muted">{{ $reserva->fecha_cancelacion->format('d/m/Y H:i') }}</small>
-                                    @endif
-                                </td>
-                                <td>
-                                    <div class="btn-group btn-group-sm" role="group">
-                                        @if ($reserva->estaPendiente())
-                                            <form method="POST" action="{{ route('reservas.ejecutar', $reserva) }}"
-                                                onsubmit="return confirm('¿Registrar que el socio retira el libro? La reserva se convertirá en préstamo.');">
-                                                @csrf
-                                                <button type="submit" class="btn btn-success btn-sm rounded-end-0" title="Retirar (convertir en préstamo)">
-                                                    <i class="bi bi-box-arrow-right"></i>
-                                                </button>
-                                            </form>
-                                            <button type="button" class="btn btn-danger" title="Cancelar reserva"
-                                                data-bs-toggle="modal" data-bs-target="#modalCancelar"
-                                                data-action="{{ route('reservas.cancelar', $reserva) }}"
-                                                data-nombre="{{ $reserva->socio->nombre_completo }} - {{ $reserva->ejemplar->libro->titulo }}">
-                                                <i class="bi bi-x-circle"></i>
-                                            </button>
-                                        @endif
-                                        <a href="{{ route('reservas.show', $reserva) }}" class="btn btn-secondary" title="Ver detalles">
-                                            <i class="bi bi-eye"></i>
-                                        </a>
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="8" class="text-center text-muted">No hay reservas que mostrar para este filtro</td>
-                            </tr>
-                        @endforelse
+                    <tbody data-estado="datos" class="d-none" data-lista></tbody>
+                    <tbody data-estado="cargando">
+                        <tr><td colspan="8" class="text-center text-muted">Cargando…</td></tr>
+                    </tbody>
+                    <tbody data-estado="vacio" class="d-none">
+                        <tr><td colspan="8" class="text-center text-muted">No hay reservas que mostrar para este filtro</td></tr>
                     </tbody>
                 </table>
             </div>
 
-            {{ $reservas->links() }}
+            <div data-paginacion></div>
         </div>
     </div>
 
-    @include('partials.modal-motivo', [
-        'id' => 'modalCancelar',
-        'titulo' => 'Cancelar Reserva',
-        'pregunta' => '¿Cancelar la reserva',
-        'boton' => 'Confirmar Cancelación',
-    ])
+    <template id="fila-reserva">
+        <tr>
+            <td data-campo="socio_nombre"></td>
+            <td data-campo="socio.dni"></td>
+            <td>
+                <strong data-campo="libro.titulo"></strong><br>
+                <small class="text-muted" data-campo="libro.autor"></small>
+            </td>
+            <td><code data-campo="ejemplar.codigo_ejemplar"></code></td>
+            <td>
+                <span data-campo="inicio"></span>
+                <span class="d-none" data-plazo><br><small data-campo="plazo"></small></span>
+            </td>
+            <td data-campo="fin"></td>
+            <td>
+                <span class="badge" data-estado-reserva></span>
+                <span class="d-none" data-si="fecha_retiro"><br><small class="text-muted">Retirado: <span data-campo="retiro"></span></small></span>
+                <span class="d-none" data-si="fecha_cancelacion"><br><small class="text-muted" data-campo="cancelacion"></small></span>
+            </td>
+            <td>
+                <div class="btn-group btn-group-sm" role="group">
+                    <button type="button" class="btn btn-success d-none" title="Retirar (convertir en préstamo)" data-pendiente
+                        data-bs-toggle="modal" data-bs-target="#modalRetirar">
+                        <i class="bi bi-box-arrow-right"></i>
+                    </button>
+                    <button type="button" class="btn btn-danger d-none" title="Cancelar reserva" data-pendiente
+                        data-bs-toggle="modal" data-bs-target="#modalCancelar" data-exito="Reserva cancelada correctamente.">
+                        <i class="bi bi-x-circle"></i>
+                    </button>
+                    <a data-href="{{ url('reservas') }}/{id_reserva}" class="btn btn-secondary" title="Ver detalles">
+                        <i class="bi bi-eye"></i>
+                    </a>
+                </div>
+            </td>
+        </tr>
+    </template>
+
+    @include('reservas._modales')
 @endsection

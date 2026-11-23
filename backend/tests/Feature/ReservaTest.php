@@ -8,8 +8,15 @@ use App\Models\Reserva;
 use App\Models\Socio;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
+/**
+ * Reglas de las reservas del mostrador: alta, retiro y cancelación.
+ *
+ * Desde la etapa 3 las operaciones van por la API (docs/api-contrato.md, sección 10); las
+ * páginas web sólo traen el diseño.
+ */
 class ReservaTest extends TestCase
 {
     use RefreshDatabase;
@@ -21,27 +28,24 @@ class ReservaTest extends TestCase
         parent::setUp();
 
         $this->operador = Usuario::factory()->operador()->create();
+        $this->withToken($this->operador->createToken('web: prueba')->plainTextToken);
     }
 
-    private function reservar(Socio $socio, Ejemplar $ejemplar, int $desde = 1, int $hasta = 4)
+    private function reservar(Socio $socio, Ejemplar $ejemplar, int $desde = 1, int $hasta = 4): TestResponse
     {
-        return $this->actingAs($this->operador)
-            ->from(route('reservas.create'))
-            ->post(route('reservas.store'), [
-                'id_socio' => $socio->id_socio,
-                'id_ejemplar' => $ejemplar->id_ejemplar,
-                'fecha_inicio' => today()->addDays($desde)->toDateString(),
-                'fecha_fin' => today()->addDays($hasta)->toDateString(),
-            ]);
+        return $this->postJson('/api/v1/reservas', [
+            'id_socio' => $socio->id_socio,
+            'id_ejemplar' => $ejemplar->id_ejemplar,
+            'fecha_inicio' => today()->addDays($desde)->toDateString(),
+            'fecha_fin' => today()->addDays($hasta)->toDateString(),
+        ]);
     }
 
     public function test_crea_reserva_y_marca_el_ejemplar_reservado(): void
     {
         $ejemplar = Ejemplar::factory()->create();
 
-        $this->reservar(Socio::factory()->create(), $ejemplar)
-            ->assertRedirect(route('reservas.index'))
-            ->assertSessionHasNoErrors();
+        $this->reservar(Socio::factory()->create(), $ejemplar)->assertCreated();
 
         $this->assertSame('pendiente', Reserva::firstOrFail()->estado);
         $this->assertSame('reservado', $ejemplar->fresh()->estado);
@@ -50,10 +54,12 @@ class ReservaTest extends TestCase
     public function test_fechas_invalidas_son_rechazadas(): void
     {
         $this->reservar(Socio::factory()->create(), Ejemplar::factory()->create(), -1, 2)
-            ->assertSessionHasErrors('fecha_inicio');
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['fecha_inicio'], 'errores');
 
         $this->reservar(Socio::factory()->create(), Ejemplar::factory()->create(), 3, 3)
-            ->assertSessionHasErrors('fecha_fin');
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['fecha_fin'], 'errores');
     }
 
     public function test_solo_un_ejemplar_por_libro(): void
@@ -62,8 +68,8 @@ class ReservaTest extends TestCase
         $primero = Ejemplar::factory()->create();
         $segundo = Ejemplar::factory()->for($primero->libro)->create();
 
-        $this->reservar($socio, $primero)->assertSessionHasNoErrors();
-        $this->reservar($socio, $segundo)->assertSessionHasErrors('regla');
+        $this->reservar($socio, $primero)->assertCreated();
+        $this->reservar($socio, $segundo)->assertStatus(409)->assertJsonPath('codigo', 'regla_negocio');
 
         $this->assertSame(1, $socio->reservas()->count());
     }
@@ -71,10 +77,10 @@ class ReservaTest extends TestCase
     public function test_no_se_reserva_un_ejemplar_ya_reservado_o_prestado(): void
     {
         $ejemplar = Ejemplar::factory()->create();
-        $this->reservar(Socio::factory()->create(), $ejemplar)->assertSessionHasNoErrors();
+        $this->reservar(Socio::factory()->create(), $ejemplar)->assertCreated();
 
-        $this->reservar(Socio::factory()->create(), $ejemplar)->assertSessionHasErrors('regla');
-        $this->reservar(Socio::factory()->create(), Prestamo::factory()->create()->ejemplar)->assertSessionHasErrors('regla');
+        $this->reservar(Socio::factory()->create(), $ejemplar)->assertStatus(409);
+        $this->reservar(Socio::factory()->create(), Prestamo::factory()->create()->ejemplar)->assertStatus(409);
     }
 
     public function test_reserva_respeta_el_limite_de_tres_libros(): void
@@ -82,15 +88,14 @@ class ReservaTest extends TestCase
         $socio = Socio::factory()->create();
         Prestamo::factory()->count(2)->for($socio)->create();
 
-        $this->reservar($socio, Ejemplar::factory()->create(), 1, 4)->assertSessionHasNoErrors();
+        $this->reservar($socio, Ejemplar::factory()->create(), 1, 4)->assertCreated();
         // 2 préstamos + 1 reserva vigente al retiro + esta = 4 > 3
-        $this->reservar($socio, Ejemplar::factory()->create(), 2, 5)->assertSessionHasErrors('regla');
+        $this->reservar($socio, Ejemplar::factory()->create(), 2, 5)->assertStatus(409);
     }
 
     public function test_socio_sancionado_no_puede_reservar(): void
     {
-        $this->reservar(Socio::factory()->sancionado()->create(), Ejemplar::factory()->create())
-            ->assertSessionHasErrors('regla');
+        $this->reservar(Socio::factory()->sancionado()->create(), Ejemplar::factory()->create())->assertStatus(409);
 
         $this->assertDatabaseCount('reservas', 0);
     }
@@ -99,7 +104,7 @@ class ReservaTest extends TestCase
     {
         $reserva = Reserva::factory()->create();
 
-        $this->actingAs($this->operador)->post(route('reservas.ejecutar', $reserva))->assertSessionHasNoErrors();
+        $this->postJson("/api/v1/reservas/{$reserva->id_reserva}/ejecucion")->assertCreated();
 
         $reserva->refresh();
         $prestamo = Prestamo::where('id_reserva', $reserva->id_reserva)->firstOrFail();
@@ -109,6 +114,10 @@ class ReservaTest extends TestCase
         $this->assertSame($reserva->id_socio, $prestamo->id_socio);
         $this->assertSame($reserva->fecha_fin->toDateString().' 18:00', $prestamo->fecha_vencimiento->format('Y-m-d H:i'));
         $this->assertSame('prestado', $reserva->ejemplar->estado);
+
+        // El detalle de la reserva indica el préstamo en que se convirtió.
+        $this->getJson("/api/v1/reservas/{$reserva->id_reserva}")
+            ->assertJsonPath('data.id_prestamo', $prestamo->id_prestamo);
     }
 
     public function test_retiro_con_prestamos_vencidos_cancela_la_reserva(): void
@@ -116,9 +125,7 @@ class ReservaTest extends TestCase
         $reserva = Reserva::factory()->create();
         Prestamo::factory()->vencido()->create(['id_socio' => $reserva->id_socio]);
 
-        $this->actingAs($this->operador)
-            ->post(route('reservas.ejecutar', $reserva))
-            ->assertSessionHasErrors('regla');
+        $this->postJson("/api/v1/reservas/{$reserva->id_reserva}/ejecucion")->assertStatus(409);
 
         $reserva->refresh();
         $this->assertSame('cancelada', $reserva->estado);
@@ -130,9 +137,8 @@ class ReservaTest extends TestCase
     {
         $reserva = Reserva::factory()->create();
 
-        $this->actingAs($this->operador)
-            ->post(route('reservas.cancelar', $reserva), ['motivo' => 'El socio no puede venir'])
-            ->assertSessionHas('success');
+        $this->postJson("/api/v1/reservas/{$reserva->id_reserva}/cancelacion", ['motivo' => 'El socio no puede venir'])
+            ->assertOk();
 
         $reserva->refresh();
         $this->assertSame('cancelada', $reserva->estado);
@@ -144,22 +150,37 @@ class ReservaTest extends TestCase
     {
         $reserva = Reserva::factory()->create();
 
-        $this->actingAs($this->operador)->post(route('reservas.cancelar', $reserva), ['motivo' => ''])
-            ->assertSessionHasErrors('motivo');
+        $this->postJson("/api/v1/reservas/{$reserva->id_reserva}/cancelacion", ['motivo' => ''])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['motivo'], 'errores');
 
-        $this->actingAs($this->operador)->post(route('reservas.ejecutar', $reserva));
+        $this->postJson("/api/v1/reservas/{$reserva->id_reserva}/ejecucion")->assertCreated();
 
-        $this->actingAs($this->operador)->post(route('reservas.cancelar', $reserva), ['motivo' => 'Tarde'])
-            ->assertSessionHasErrors('regla');
+        $this->postJson("/api/v1/reservas/{$reserva->id_reserva}/cancelacion", ['motivo' => 'Tarde'])->assertStatus(409);
         $this->assertSame('prestado', $reserva->ejemplar->fresh()->estado);
     }
 
-    public function test_listado_y_detalle(): void
+    public function test_las_paginas_no_traen_datos_y_piden_el_permiso(): void
+    {
+        $reserva = Reserva::factory()->create();
+        $codigo = $reserva->ejemplar->codigo_ejemplar;
+
+        foreach ([route('reservas.index'), route('reservas.create'), route('reservas.show', $reserva->id_reserva)] as $pagina) {
+            $this->actingAs($this->operador)->get($pagina)
+                ->assertOk()
+                ->assertSee('data-permiso="reservas.gestionar"', false)
+                ->assertDontSee($codigo);
+        }
+    }
+
+    public function test_las_operaciones_ya_no_van_al_servidor_web(): void
     {
         $reserva = Reserva::factory()->create();
 
-        $this->actingAs($this->operador)->get(route('reservas.index'))->assertOk()->assertSee($reserva->ejemplar->codigo_ejemplar);
-        $this->actingAs($this->operador)->get(route('reservas.show', $reserva))->assertOk();
-        $this->actingAs($this->operador)->get(route('reservas.create'))->assertOk();
+        $this->actingAs($this->operador)->post('/reservas', [])->assertMethodNotAllowed();
+        $this->actingAs($this->operador)->post("/reservas/{$reserva->id_reserva}/ejecucion")->assertNotFound();
+        $this->actingAs($this->operador)->post("/reservas/{$reserva->id_reserva}/cancelacion", ['motivo' => 'X'])->assertNotFound();
+
+        $this->assertSame('pendiente', $reserva->fresh()->estado);
     }
 }

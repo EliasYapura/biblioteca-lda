@@ -1,4 +1,4 @@
-{{-- Pasos 1 y 2 compartidos por los formularios de préstamo y reserva (ver resources/js/circulacion.js). --}}
+{{-- Pasos 1 y 2 compartidos por los formularios de préstamo y reserva (ver resources/js/comun/seleccion.js). --}}
 <input type="hidden" name="id_socio" id="id_socio">
 <input type="hidden" name="id_ejemplar" id="id_ejemplar">
 

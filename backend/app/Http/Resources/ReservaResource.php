@@ -33,6 +33,8 @@ class ReservaResource extends JsonResource
             'libro' => new LibroResumenResource($this->ejemplar->libro),
             'ejemplar' => new EjemplarResumenResource($this->ejemplar),
             'socio' => $this->whenLoaded('socio', fn () => new SocioResumenResource($this->socio)),
+            // Sólo en el detalle: el préstamo en que se convirtió al retirar el libro.
+            'id_prestamo' => $this->whenLoaded('prestamo', fn () => $this->prestamo?->id_prestamo),
         ];
     }
 }

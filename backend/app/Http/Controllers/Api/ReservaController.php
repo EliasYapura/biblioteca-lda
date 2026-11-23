@@ -86,7 +86,7 @@ class ReservaController extends Controller
      */
     public function show(Reserva $reserva): ReservaResource
     {
-        return new ReservaResource($reserva->load(self::RELACIONES));
+        return new ReservaResource($reserva->load([...self::RELACIONES, 'prestamo']));
     }
 
     /**

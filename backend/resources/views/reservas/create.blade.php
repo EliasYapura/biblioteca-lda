@@ -1,6 +1,11 @@
 @extends('layouts.app')
 
 @section('title', 'Nueva Reserva')
+@section('permiso', 'reservas.gestionar')
+
+@push('scripts')
+    @vite('resources/js/paginas/reservas/nueva.js')
+@endpush
 
 @section('actions')
     <a href="{{ route('reservas.index') }}" class="btn btn-secondary">
@@ -9,9 +14,8 @@
 @endsection
 
 @section('content')
-    <form method="POST" action="{{ route('reservas.store') }}" data-modo="reserva">
-        @csrf
-
+    {{-- Se envía a POST /api/v1/reservas (resources/js/paginas/reservas/nueva.js). --}}
+    <form id="form-reserva" data-modo="reserva" novalidate>
         @include('partials.seleccion-socio-libro', ['modo' => 'reserva'])
 
         <div id="paso_final" class="d-none">
@@ -23,15 +27,11 @@
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label for="fecha_inicio" class="form-label">Fecha de Inicio (Retiro) *</label>
-                            <input type="date" id="fecha_inicio" name="fecha_inicio" required min="{{ today()->toDateString() }}"
-                                class="form-control @error('fecha_inicio') is-invalid @enderror" value="{{ old('fecha_inicio') }}">
-                            @error('fecha_inicio') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            <input type="date" id="fecha_inicio" name="fecha_inicio" required class="form-control">
                         </div>
                         <div class="col-md-6 mb-3">
                             <label for="fecha_fin" class="form-label">Fecha de Fin (Devolución) *</label>
-                            <input type="date" id="fecha_fin" name="fecha_fin" required min="{{ today()->toDateString() }}"
-                                class="form-control @error('fecha_fin') is-invalid @enderror" value="{{ old('fecha_fin') }}">
-                            @error('fecha_fin') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            <input type="date" id="fecha_fin" name="fecha_fin" required class="form-control">
                         </div>
                     </div>
                     <div class="alert alert-info mb-0">
@@ -53,7 +53,3 @@
         </div>
     </form>
 @endsection
-
-@push('scripts')
-    @vite('resources/js/circulacion.js')
-@endpush
