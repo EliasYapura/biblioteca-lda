@@ -509,7 +509,8 @@ ejemplares prestados o reservados, o si ya estaba dado de baja.
 
 `buscar` (apellido, nombres o DNI), `page`, `por_pagina`. Paginado de `Socio`. Con `buscar` y
 `por_pagina` chico es también la búsqueda de los formularios de préstamo y reserva: por eso cada
-socio del listado trae `prestamos_activos`.
+socio del listado trae `prestamos_activos`. Con `sin_usuario=1` lista sólo los socios que todavía no
+tienen una cuenta de acceso: los que se pueden vincular al crear o editar un usuario (11.1).
 
 ### 8.2. `POST /socios` (`multipart/form-data`) ✅
 

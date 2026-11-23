@@ -40,6 +40,17 @@ class SocioApiTest extends TestCase
             ->assertJsonStructure(['data' => [['dni_cargado' => ['frente', 'dorso']]], 'meta' => ['total']]);
     }
 
+    public function test_filtra_los_socios_que_todavia_no_tienen_usuario(): void
+    {
+        $libre = Socio::factory()->create(['apellido' => 'Libre']);
+        Usuario::factory()->socio(Socio::factory()->create(['apellido' => 'Vinculado']))->create();
+
+        $this->comoPersonal()->getJson('/api/v1/socios?sin_usuario=1')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id_socio', $libre->id_socio);
+    }
+
     public function test_registra_un_socio_con_las_imagenes_del_dni(): void
     {
         $respuesta = $this->comoPersonal()->post('/api/v1/socios', $this->datos(), ['Accept' => 'application/json'])

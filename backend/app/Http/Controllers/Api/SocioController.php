@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\ActualizarSocioRequest;
 use App\Http\Requests\Api\ImagenesDniRequest;
-use App\Http\Requests\Api\ListadoRequest;
+use App\Http\Requests\Api\ListadoSociosRequest;
 use App\Http\Requests\DarDeBajaRequest;
 use App\Http\Requests\LevantarSancionRequest;
 use App\Http\Requests\StoreSocioRequest;
@@ -26,12 +26,13 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class SocioController extends Controller
 {
     /**
-     * GET /api/v1/socios?buscar=
+     * GET /api/v1/socios?buscar=&sin_usuario=1
      */
-    public function index(ListadoRequest $request): AnonymousResourceCollection
+    public function index(ListadoSociosRequest $request): AnonymousResourceCollection
     {
         $socios = Socio::activos()
             ->buscar(trim((string) $request->query('buscar')))
+            ->when($request->soloSinUsuario(), fn ($q) => $q->whereDoesntHave('usuario'))
             ->withCount(['prestamos as prestamos_activos' => fn ($q) => $q->activos()])
             ->orderBy('apellido')
             ->orderBy('nombres')

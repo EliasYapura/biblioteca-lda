@@ -190,25 +190,23 @@ class SuspensionTest extends TestCase
 
     public function test_el_administrador_configura_la_duracion(): void
     {
-        $this->actingAs(Usuario::factory()->administrador()->create())
-            ->put(route('configuracion.update'), ['suspension_dias' => 45, 'novedad_dias' => 30])
-            ->assertRedirect(route('configuracion.edit'))
-            ->assertSessionHas('success');
+        $this->withToken(Usuario::factory()->administrador()->create()->createToken('web: prueba')->plainTextToken)
+            ->patchJson('/api/v1/configuracion', ['suspension_dias' => 45, 'novedad_dias' => 30])
+            ->assertOk()
+            ->assertJsonPath('data.suspension_dias', 45);
 
         $this->assertSame(45, Configuracion::diasDeSuspension());
     }
 
     public function test_la_duracion_debe_ser_razonable(): void
     {
-        $administrador = Usuario::factory()->administrador()->create();
+        $this->withToken(Usuario::factory()->administrador()->create()->createToken('web: prueba')->plainTextToken);
 
-        $this->actingAs($administrador)
-            ->put(route('configuracion.update'), ['suspension_dias' => 0])
-            ->assertSessionHasErrors('suspension_dias');
-
-        $this->actingAs($administrador)
-            ->put(route('configuracion.update'), ['suspension_dias' => 5000])
-            ->assertSessionHasErrors('suspension_dias');
+        foreach ([0, 5000] as $dias) {
+            $this->patchJson('/api/v1/configuracion', ['suspension_dias' => $dias])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['suspension_dias'], 'errores');
+        }
     }
 
     public function test_el_operador_no_puede_cambiar_la_configuracion(): void

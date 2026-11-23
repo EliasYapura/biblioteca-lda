@@ -85,21 +85,17 @@ Route::middleware('auth')->group(function () {
     // SOLO ADMINISTRADOR
     // ====================================
     Route::middleware('can:gestionar-usuarios')->group(function () {
-        // Parámetros de la biblioteca: duración de la suspensión por sanciones.
+        // Parámetros de la biblioteca y usuarios: sólo las páginas. Los datos y las
+        // operaciones van por la API (/api/v1/configuracion y /api/v1/usuarios).
         Route::get('configuracion', [ConfiguracionController::class, 'edit'])
             ->name('configuracion.edit');
-        Route::put('configuracion', [ConfiguracionController::class, 'update'])
-            ->name('configuracion.update');
 
-        Route::resource('usuarios', UsuarioController::class)->except(['destroy']);
+        Route::resource('usuarios', UsuarioController::class)
+            ->only(['index', 'create', 'show', 'edit'])
+            ->whereNumber('usuario');
         Route::get('usuarios/{usuario}/password', [UsuarioController::class, 'editPassword'])
+            ->whereNumber('usuario')
             ->name('usuarios.password.edit');
-        Route::put('usuarios/{usuario}/password', [UsuarioController::class, 'updatePassword'])
-            ->name('usuarios.password.update');
-        Route::post('usuarios/{usuario}/baja', [UsuarioController::class, 'darDeBaja'])
-            ->name('usuarios.baja');
-        Route::post('usuarios/{usuario}/reactivacion', [UsuarioController::class, 'reactivar'])
-            ->name('usuarios.reactivar');
     });
 
     // ====================================

@@ -2,122 +2,39 @@
 
 namespace App\Http\Controllers;
 
-use App\Exceptions\ReglaNegocioException;
-use App\Http\Requests\CambiarPasswordRequest;
-use App\Http\Requests\StoreUsuarioRequest;
-use App\Http\Requests\UpdateUsuarioRequest;
-use App\Models\Socio;
-use App\Models\Usuario;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 /**
- * Gestión de usuarios del sistema (solo Administrador).
+ * Páginas de gestión de usuarios (sólo Administrador).
+ *
+ * Sólo devuelven el diseño: los datos y las operaciones van por la API
+ * (Api\UsuarioController), desde resources/js/paginas/usuarios/. No reciben el modelo sino
+ * el número: no consultan la base.
  */
 class UsuarioController extends Controller
 {
-    public function index(Request $request): View
+    public function index(): View
     {
-        $buscar = trim((string) $request->query('buscar'));
-
-        $usuarios = Usuario::with('socio')
-            ->buscar($buscar)
-            ->ordenadosPorRol()
-            ->paginate(20)
-            ->withQueryString();
-
-        return view('usuarios.index', compact('usuarios', 'buscar'));
+        return view('usuarios.index');
     }
 
     public function create(): View
     {
-        return view('usuarios.create', [
-            'usuario' => new Usuario(['rol' => Usuario::ROL_OPERADOR]),
-            'socios' => $this->sociosSinUsuario(),
-        ]);
+        return view('usuarios.create');
     }
 
-    public function store(StoreUsuarioRequest $request): RedirectResponse
+    public function show(int $usuario): View
     {
-        Usuario::registrar($request->validated());
-
-        return redirect()->route('usuarios.index')->with('success', 'Usuario creado exitosamente.');
+        return view('usuarios.show', ['idUsuario' => $usuario]);
     }
 
-    public function show(Usuario $usuario): View
+    public function edit(int $usuario): View
     {
-        $usuario->load('socio');
-
-        return view('usuarios.show', compact('usuario'));
+        return view('usuarios.edit', ['idUsuario' => $usuario]);
     }
 
-    public function edit(Usuario $usuario): View
+    public function editPassword(int $usuario): View
     {
-        return view('usuarios.edit', [
-            'usuario' => $usuario,
-            'socios' => $this->sociosSinUsuario($usuario),
-        ]);
-    }
-
-    public function update(UpdateUsuarioRequest $request, Usuario $usuario): RedirectResponse
-    {
-        try {
-            $usuario->modificar($request->validated(), $request->user());
-        } catch (ReglaNegocioException $e) {
-            return back()->withInput()->with('error', $e->getMessage());
-        }
-
-        return redirect()->route('usuarios.index')->with('success', 'Usuario actualizado exitosamente.');
-    }
-
-    public function editPassword(Usuario $usuario): View
-    {
-        return view('usuarios.password', compact('usuario'));
-    }
-
-    public function updatePassword(CambiarPasswordRequest $request, Usuario $usuario): RedirectResponse
-    {
-        // Una contraseña nueva cierra las sesiones abiertas con la anterior.
-        $usuario->cambiarPassword($request->validated('password'));
-
-        return redirect()->route('usuarios.index')->with('success', "Contraseña de \"{$usuario->nombre_usuario}\" actualizada.");
-    }
-
-    public function darDeBaja(Request $request, Usuario $usuario): RedirectResponse
-    {
-        try {
-            $usuario->darDeBaja($request->user());
-        } catch (ReglaNegocioException $e) {
-            return back()->with('error', $e->getMessage());
-        }
-
-        return redirect()->route('usuarios.index')->with('success', "Usuario \"{$usuario->nombre_usuario}\" dado de baja.");
-    }
-
-    public function reactivar(Usuario $usuario): RedirectResponse
-    {
-        try {
-            $usuario->reactivar();
-        } catch (ReglaNegocioException $e) {
-            return back()->with('error', $e->getMessage());
-        }
-
-        return redirect()->route('usuarios.index')->with('success', "Usuario \"{$usuario->nombre_usuario}\" reactivado.");
-    }
-
-    /**
-     * Socios activos sin usuario asignado (más el socio actual del usuario en edición).
-     */
-    private function sociosSinUsuario(?Usuario $usuario = null): Collection
-    {
-        return Socio::activos()
-            ->where(fn ($q) => $q
-                ->whereDoesntHave('usuario')
-                ->when($usuario?->id_socio, fn ($q, $id) => $q->orWhere('id_socio', $id)))
-            ->orderBy('apellido')
-            ->orderBy('nombres')
-            ->get();
+        return view('usuarios.password', ['idUsuario' => $usuario]);
     }
 }

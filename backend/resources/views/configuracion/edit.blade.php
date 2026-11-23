@@ -1,9 +1,18 @@
 @extends('layouts.app')
 
 @section('title', 'Configuración')
+@section('permiso', 'configuracion.gestionar')
 
+@push('scripts')
+    @vite('resources/js/paginas/configuracion.js')
+@endpush
+
+{{--
+    Los valores vigentes salen de GET /api/v1/configuracion y se guardan con PATCH
+    (resources/js/paginas/configuracion.js). Los límites y el tope de sanciones son
+    constantes del código, no datos: se escriben acá.
+--}}
 @section('content')
-    {{-- El título y los mensajes de éxito o error los muestra el layout. --}}
     <p class="text-muted">Parámetros de la biblioteca que define la administración.</p>
 
     <div class="row">
@@ -16,33 +25,22 @@
                     <h2 class="h6">Sanciones y suspensión</h2>
                     <p class="text-muted">
                         Las sanciones por devolución fuera de término se acumulan. Al llegar a
-                        <strong>{{ $sancionesParaSuspender }}</strong> sanciones vigentes, la cuenta del
+                        <strong>{{ \App\Models\Socio::SANCIONES_PARA_SUSPENDER }}</strong> sanciones vigentes, la cuenta del
                         socio queda suspendida durante el plazo que se indique acá. Cumplido el
                         plazo, la suspensión termina sola y el contador vuelve a cero.
                     </p>
 
-                    <form method="POST" action="{{ route('configuracion.update') }}">
-                        @csrf
-                        @method('PUT')
-
+                    <form id="form-configuracion" novalidate>
                         <div class="mb-3">
                             <label for="suspension_dias" class="form-label">
                                 Duración de la suspensión, en días
                             </label>
-                            <input type="number"
-                                   class="form-control @error('suspension_dias') is-invalid @enderror"
-                                   id="suspension_dias"
-                                   name="suspension_dias"
-                                   min="{{ $minimo }}"
-                                   max="{{ $maximo }}"
-                                   required
-                                   value="{{ old('suspension_dias', $diasSuspension) }}">
-                            @error('suspension_dias')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
+                            <input type="number" class="form-control" id="suspension_dias" name="suspension_dias" required
+                                min="{{ \App\Models\Configuracion::SUSPENSION_DIAS_MINIMO }}"
+                                max="{{ \App\Models\Configuracion::SUSPENSION_DIAS_MAXIMO }}">
                             <div class="form-text">
-                                Entre {{ $minimo }} y {{ $maximo }} días. La suspensión es temporal:
-                                para apartar a un socio de forma definitiva está la baja.
+                                Entre {{ \App\Models\Configuracion::SUSPENSION_DIAS_MINIMO }} y {{ \App\Models\Configuracion::SUSPENSION_DIAS_MAXIMO }}
+                                días. La suspensión es temporal: para apartar a un socio de forma definitiva está la baja.
                             </div>
                         </div>
 
@@ -63,18 +61,12 @@
                             <label for="novedad_dias" class="form-label">
                                 Plazo de novedad, en días
                             </label>
-                            <input type="number"
-                                   class="form-control @error('novedad_dias') is-invalid @enderror"
-                                   id="novedad_dias"
-                                   name="novedad_dias"
-                                   min="{{ $novedadMinimo }}"
-                                   max="{{ $novedadMaximo }}"
-                                   required
-                                   value="{{ old('novedad_dias', $diasNovedad) }}">
-                            @error('novedad_dias')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                            <div class="form-text">Entre {{ $novedadMinimo }} y {{ $novedadMaximo }} días.</div>
+                            <input type="number" class="form-control" id="novedad_dias" name="novedad_dias" required
+                                min="{{ \App\Models\Configuracion::NOVEDAD_DIAS_MINIMO }}"
+                                max="{{ \App\Models\Configuracion::NOVEDAD_DIAS_MAXIMO }}">
+                            <div class="form-text">
+                                Entre {{ \App\Models\Configuracion::NOVEDAD_DIAS_MINIMO }} y {{ \App\Models\Configuracion::NOVEDAD_DIAS_MAXIMO }} días.
+                            </div>
                         </div>
 
                         <button type="submit" class="btn btn-primary">

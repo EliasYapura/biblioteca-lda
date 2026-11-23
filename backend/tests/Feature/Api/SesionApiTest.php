@@ -252,13 +252,15 @@ class SesionApiTest extends TestCase
             ->assertJsonPath('codigo', 'prohibido');
     }
 
-    public function test_dar_de_baja_la_cuenta_desde_el_sistema_web_cierra_las_sesiones_de_la_app(): void
+    public function test_dar_de_baja_la_cuenta_desde_la_administracion_cierra_las_sesiones_de_la_app(): void
     {
         $usuario = $this->socioConCuenta('lramirez');
         $this->ingresar('lramirez')->assertCreated();
 
-        $this->actingAs(Usuario::factory()->administrador()->create())
-            ->post(route('usuarios.baja', $usuario));
+        $this->app['auth']->forgetGuards();
+        $this->withToken(Usuario::factory()->administrador()->create()->createToken('web: prueba')->plainTextToken)
+            ->deleteJson("/api/v1/usuarios/{$usuario->id_usuario}")
+            ->assertNoContent();
 
         $this->assertSame(0, $usuario->tokens()->count());
     }
