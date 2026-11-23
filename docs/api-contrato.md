@@ -784,8 +784,9 @@ usuarios (11.1) agrega `socio` (SocioResumen o null), para mostrar a quién pert
 
 ### SocioResumen ✅
 
-`id_socio`, `apellido`, `nombres` y `dni`: el socio dentro de un préstamo, una reserva o una
-solicitud.
+`id_socio`, `apellido`, `nombres`, `dni`, `telefono` y `correo`: el socio dentro de un préstamo, una
+reserva o una solicitud. El contacto lo usan los informes (sección 9.1), que sirven para avisarle al
+socio; el socio sólo recibe sus propios datos.
 
 ### LibroPublico ✅
 

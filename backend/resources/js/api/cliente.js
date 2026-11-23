@@ -13,6 +13,9 @@ import { borrarSesion, dejarAviso, obtenerSesion } from './sesion';
 
 const BASE = '/api/v1';
 
+/** Igual que ListadoRequest::POR_PAGINA_MAXIMO. */
+const POR_PAGINA_MAXIMA = 50;
+
 export const RUTA_INGRESO = '/login';
 
 export class ErrorApi extends Error {
@@ -109,6 +112,29 @@ export const api = {
     /** Imagen protegida: una etiqueta <img> no puede enviar el token, así que se pide como blob. */
     archivo: (ruta) => pedir('GET', ruta, { respuesta: 'blob' }),
 };
+
+/**
+ * Todos los elementos de un listado paginado, página por página: para los informes, que
+ * se imprimen completos.
+ *
+ * @param {string} ruta
+ * @param {object} [consulta]
+ * @returns {Promise<object[]>}
+ */
+export async function obtenerTodos(ruta, consulta = {}) {
+    const elementos = [];
+    let pagina = 1;
+    let ultima = 1;
+
+    do {
+        const { data, meta } = await api.obtener(ruta, { ...consulta, page: pagina, por_pagina: POR_PAGINA_MAXIMA });
+        elementos.push(...data);
+        ultima = meta.last_page;
+        pagina++;
+    } while (pagina <= ultima);
+
+    return elementos;
+}
 
 /**
  * Lleva a la página de ingreso. `motivo` se muestra allí como aviso.

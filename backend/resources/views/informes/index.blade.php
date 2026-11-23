@@ -1,21 +1,27 @@
 @extends('layouts.app')
 
 @section('title', 'Informes')
+@section('permiso', 'prestamos.gestionar')
 
+@push('scripts')
+    @vite('resources/js/paginas/informes/indice.js')
+@endpush
+
+{{-- Los números los pide resources/js/paginas/informes/indice.js a la API. --}}
 @section('content')
-    <div class="row g-3 mb-4">
+    <div class="row g-3 mb-4" id="indicadores">
         @foreach ([
-            ['Préstamos Vencidos', $vencidos, 'danger', 'exclamation-triangle'],
-            ['Vencen Hoy', $vencenHoy, 'warning', 'clock'],
-            ['Reservas Hoy', $reservasHoy, 'info', 'calendar-check'],
-            ['Préstamos Activos', $activos, 'primary', 'book'],
-            ['Préstamos Históricos', $total, 'secondary', 'archive'],
-        ] as [$etiqueta, $valor, $color, $icono])
+            ['vencidos', 'Préstamos Vencidos', 'danger', 'exclamation-triangle'],
+            ['vencen_hoy', 'Vencen Hoy', 'warning', 'clock'],
+            ['reservas_hoy', 'Reservas Hoy', 'info', 'calendar-check'],
+            ['activos', 'Préstamos Activos', 'primary', 'book'],
+            ['total', 'Préstamos Históricos', 'secondary', 'archive'],
+        ] as [$campo, $etiqueta, $color, $icono])
             <div class="col-6 col-lg">
                 <div class="card border-{{ $color }} h-100 text-center">
                     <div class="card-body">
                         <i class="bi bi-{{ $icono }} fs-3 text-{{ $color }}"></i>
-                        <h3 class="mb-0">{{ $valor }}</h3>
+                        <h3 class="mb-0" data-campo="{{ $campo }}">…</h3>
                         <p class="text-muted mb-0">{{ $etiqueta }}</p>
                     </div>
                 </div>

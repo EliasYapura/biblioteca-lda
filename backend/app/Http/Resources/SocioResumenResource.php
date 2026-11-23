@@ -21,6 +21,10 @@ class SocioResumenResource extends JsonResource
             'apellido' => $this->apellido,
             'nombres' => $this->nombres,
             'dni' => $this->dni,
+            // El contacto: los informes de vencidos y de reservas del día sirven para
+            // avisarle al socio. El socio sólo recibe sus propios datos.
+            'telefono' => $this->telefono,
+            'correo' => $this->correo,
         ];
     }
 }
