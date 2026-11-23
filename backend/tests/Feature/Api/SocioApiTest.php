@@ -36,6 +36,7 @@ class SocioApiTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.apellido', 'Cabrera')
             ->assertJsonMissingPath('data.0.estado_cuenta.resumen')
+            ->assertJsonPath('data.0.prestamos_activos', 0)
             ->assertJsonStructure(['data' => [['dni_cargado' => ['frente', 'dorso']]], 'meta' => ['total']]);
     }
 

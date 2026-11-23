@@ -34,6 +34,12 @@ class SocioResource extends JsonResource
             'carreras_o_materias' => $this->carreras_o_materias,
             'fecha_alta' => $this->fecha_alta?->toIso8601String(),
             'activo' => (bool) $this->activo,
+            // Sólo en el listado del personal (GET /socios): lo muestra la búsqueda de los
+            // formularios de préstamo y reserva.
+            'prestamos_activos' => $this->when(
+                array_key_exists('prestamos_activos', $this->resource->getAttributes()),
+                fn () => (int) $this->prestamos_activos,
+            ),
             'dni_cargado' => [
                 'frente' => $this->dni_frente_imagen !== null,
                 'dorso' => $this->dni_dorso_imagen !== null,

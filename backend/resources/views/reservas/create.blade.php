@@ -9,10 +9,7 @@
 @endsection
 
 @section('content')
-    <form method="POST" action="{{ route('reservas.store') }}" data-modo="reserva"
-        data-url-socios="{{ route('buscar.socios') }}"
-        data-url-libros="{{ route('buscar.libros') }}"
-        data-url-ejemplares="{{ route('buscar.ejemplares', '__LIBRO__') }}">
+    <form method="POST" action="{{ route('reservas.store') }}" data-modo="reserva">
         @csrf
 
         @include('partials.seleccion-socio-libro', ['modo' => 'reserva'])

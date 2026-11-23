@@ -1,6 +1,11 @@
 @extends('layouts.app')
 
 @section('title', 'Nuevo Préstamo')
+@section('permiso', 'prestamos.gestionar')
+
+@push('scripts')
+    @vite('resources/js/paginas/prestamos/nuevo.js')
+@endpush
 
 @section('actions')
     <a href="{{ route('prestamos.index') }}" class="btn btn-secondary">
@@ -9,12 +14,8 @@
 @endsection
 
 @section('content')
-    <form method="POST" action="{{ route('prestamos.store') }}" data-modo="prestamo"
-        data-url-socios="{{ route('buscar.socios') }}"
-        data-url-libros="{{ route('buscar.libros') }}"
-        data-url-ejemplares="{{ route('buscar.ejemplares', '__LIBRO__') }}">
-        @csrf
-
+    {{-- Se envía a POST /api/v1/prestamos (resources/js/paginas/prestamos/nuevo.js). --}}
+    <form id="form-prestamo" data-modo="prestamo" novalidate>
         @include('partials.seleccion-socio-libro', ['modo' => 'prestamo'])
 
         <div id="paso_final" class="d-none">
@@ -26,15 +27,13 @@
                     <div class="mb-3">
                         <label class="form-label">Tipo de Préstamo *</label>
                         <div class="form-check">
-                            <input class="form-check-input" type="radio" name="tipo" id="tipo_normal" value="normal"
-                                @checked(old('tipo', 'normal') === 'normal')>
+                            <input class="form-check-input" type="radio" name="tipo" id="tipo_normal" value="normal" checked>
                             <label class="form-check-label" for="tipo_normal">
                                 <strong>Préstamo Normal</strong> - El socio se lleva el libro (7 días hábiles)
                             </label>
                         </div>
                         <div class="form-check">
-                            <input class="form-check-input" type="radio" name="tipo" id="tipo_sala" value="sala"
-                                @checked(old('tipo') === 'sala')>
+                            <input class="form-check-input" type="radio" name="tipo" id="tipo_sala" value="sala">
                             <label class="form-check-label" for="tipo_sala">
                                 <strong>Consulta en Sala</strong> - El socio lee el libro en la biblioteca
                             </label>
@@ -59,7 +58,3 @@
         </div>
     </form>
 @endsection
-
-@push('scripts')
-    @vite('resources/js/circulacion.js')
-@endpush

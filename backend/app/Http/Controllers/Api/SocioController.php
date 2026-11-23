@@ -32,6 +32,7 @@ class SocioController extends Controller
     {
         $socios = Socio::activos()
             ->buscar(trim((string) $request->query('buscar')))
+            ->withCount(['prestamos as prestamos_activos' => fn ($q) => $q->activos()])
             ->orderBy('apellido')
             ->orderBy('nombres')
             ->orderBy('id_socio')

@@ -9,8 +9,15 @@ use App\Models\Socio;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
+/**
+ * Reglas de los préstamos del mostrador: alta, devolución y renovación.
+ *
+ * Desde la etapa 3 las operaciones van por la API (docs/api-contrato.md, sección 9); las
+ * páginas web sólo traen el diseño.
+ */
 class PrestamoTest extends TestCase
 {
     use RefreshDatabase;
@@ -22,17 +29,16 @@ class PrestamoTest extends TestCase
         parent::setUp();
 
         $this->operador = Usuario::factory()->operador()->create();
+        $this->withToken($this->operador->createToken('web: prueba')->plainTextToken);
     }
 
-    private function prestar(Socio $socio, Ejemplar $ejemplar, string $tipo = 'normal')
+    private function prestar(Socio $socio, Ejemplar $ejemplar, string $tipo = 'normal'): TestResponse
     {
-        return $this->actingAs($this->operador)
-            ->from(route('prestamos.create'))
-            ->post(route('prestamos.store'), [
-                'id_socio' => $socio->id_socio,
-                'id_ejemplar' => $ejemplar->id_ejemplar,
-                'tipo' => $tipo,
-            ]);
+        return $this->postJson('/api/v1/prestamos', [
+            'id_socio' => $socio->id_socio,
+            'id_ejemplar' => $ejemplar->id_ejemplar,
+            'tipo' => $tipo,
+        ]);
     }
 
     // ====================================
@@ -46,7 +52,7 @@ class PrestamoTest extends TestCase
         $socio = Socio::factory()->create();
         $ejemplar = Ejemplar::factory()->create();
 
-        $this->prestar($socio, $ejemplar)->assertSessionHasNoErrors();
+        $this->prestar($socio, $ejemplar)->assertCreated();
 
         $prestamo = Prestamo::firstOrFail();
         $this->assertSame('2026-09-29 18:00', $prestamo->fecha_vencimiento->format('Y-m-d H:i'));
@@ -58,7 +64,7 @@ class PrestamoTest extends TestCase
     {
         $ejemplar = Ejemplar::factory()->create();
 
-        $this->prestar(Socio::factory()->create(), $ejemplar, 'sala');
+        $this->prestar(Socio::factory()->create(), $ejemplar, 'sala')->assertCreated();
 
         $this->assertSame('en_sala', $ejemplar->fresh()->estado);
     }
@@ -70,8 +76,8 @@ class PrestamoTest extends TestCase
         $cuarto = Ejemplar::factory()->create();
 
         $this->prestar($socio, $cuarto)
-            ->assertRedirect(route('prestamos.create'))
-            ->assertSessionHasErrors('regla');
+            ->assertStatus(409)
+            ->assertJsonPath('codigo', 'regla_negocio');
 
         $this->assertSame(3, $socio->prestamos()->count());
         $this->assertSame('disponible', $cuarto->fresh()->estado);
@@ -83,15 +89,14 @@ class PrestamoTest extends TestCase
         Prestamo::factory()->count(2)->for($socio)->create();
         Prestamo::factory()->count(2)->for($socio)->devuelto()->create();
 
-        $this->prestar($socio, Ejemplar::factory()->create())->assertSessionHasNoErrors();
+        $this->prestar($socio, Ejemplar::factory()->create())->assertCreated();
 
         $this->assertSame(3, $socio->cantidadPrestamosActivos());
     }
 
     public function test_socio_sancionado_no_puede_pedir_prestamos(): void
     {
-        $this->prestar(Socio::factory()->sancionado()->create(), Ejemplar::factory()->create())
-            ->assertSessionHasErrors('regla');
+        $this->prestar(Socio::factory()->sancionado()->create(), Ejemplar::factory()->create())->assertStatus(409);
 
         $this->assertDatabaseCount('prestamos', 0);
     }
@@ -101,7 +106,7 @@ class PrestamoTest extends TestCase
         $socio = Socio::factory()->create();
         Prestamo::factory()->for($socio)->vencido()->create();
 
-        $this->prestar($socio, Ejemplar::factory()->create())->assertSessionHasErrors('regla');
+        $this->prestar($socio, Ejemplar::factory()->create())->assertStatus(409);
 
         $this->assertSame(1, $socio->prestamos()->count());
     }
@@ -111,8 +116,8 @@ class PrestamoTest extends TestCase
         $prestado = Prestamo::factory()->create()->ejemplar;
         $reservado = Ejemplar::factory()->estado('reservado')->create();
 
-        $this->prestar(Socio::factory()->create(), $prestado)->assertSessionHasErrors('regla');
-        $this->prestar(Socio::factory()->create(), $reservado)->assertSessionHasErrors('regla');
+        $this->prestar(Socio::factory()->create(), $prestado)->assertStatus(409);
+        $this->prestar(Socio::factory()->create(), $reservado)->assertStatus(409);
 
         $this->assertDatabaseCount('prestamos', 1);
     }
@@ -125,10 +130,9 @@ class PrestamoTest extends TestCase
     {
         $prestamo = Prestamo::factory()->create();
 
-        $this->actingAs($this->operador)
-            ->post(route('prestamos.devolver', $prestamo), ['observacion' => 'Buen estado'])
-            ->assertRedirect(route('prestamos.index'))
-            ->assertSessionHas('success');
+        $this->postJson("/api/v1/prestamos/{$prestamo->id_prestamo}/devolucion", ['observacion' => 'Buen estado'])
+            ->assertOk()
+            ->assertJsonPath('meta.sancion_registrada', false);
 
         $prestamo->refresh();
         $this->assertSame('devuelto', $prestamo->estado);
@@ -142,9 +146,9 @@ class PrestamoTest extends TestCase
     {
         $prestamo = Prestamo::factory()->vencido()->create();
 
-        $this->actingAs($this->operador)
-            ->post(route('prestamos.devolver', $prestamo), ['observacion' => ''])
-            ->assertSessionHas('warning');
+        $this->postJson("/api/v1/prestamos/{$prestamo->id_prestamo}/devolucion", ['observacion' => null])
+            ->assertOk()
+            ->assertJsonPath('meta.sancion_registrada', true);
 
         $this->assertTrue($prestamo->socio->fresh()->sancionado);
         $this->assertDatabaseHas('auditoria_sanciones', [
@@ -158,9 +162,7 @@ class PrestamoTest extends TestCase
     {
         $prestamo = Prestamo::factory()->devuelto()->create();
 
-        $this->actingAs($this->operador)
-            ->post(route('prestamos.devolver', $prestamo))
-            ->assertSessionHasErrors('regla');
+        $this->postJson("/api/v1/prestamos/{$prestamo->id_prestamo}/devolucion")->assertStatus(409);
     }
 
     // ====================================
@@ -174,9 +176,7 @@ class PrestamoTest extends TestCase
 
         $this->travelTo(Carbon::parse('2026-09-21 09:00')); // lunes siguiente, antes del vencimiento
 
-        $this->actingAs($this->operador)
-            ->post(route('prestamos.renovar', $prestamo))
-            ->assertRedirect(route('prestamos.show', $prestamo));
+        $this->postJson("/api/v1/prestamos/{$prestamo->id_prestamo}/renovacion")->assertOk();
 
         $prestamo->refresh();
         $this->assertTrue($prestamo->renovado);
@@ -187,12 +187,10 @@ class PrestamoTest extends TestCase
     {
         $prestamo = Prestamo::factory()->create();
 
-        $this->actingAs($this->operador)->post(route('prestamos.renovar', $prestamo))->assertSessionHasNoErrors();
+        $this->postJson("/api/v1/prestamos/{$prestamo->id_prestamo}/renovacion")->assertOk();
         $vencimiento = $prestamo->fresh()->fecha_vencimiento;
 
-        $this->actingAs($this->operador)
-            ->post(route('prestamos.renovar', $prestamo))
-            ->assertSessionHasErrors('regla');
+        $this->postJson("/api/v1/prestamos/{$prestamo->id_prestamo}/renovacion")->assertStatus(409);
 
         $this->assertEquals($vencimiento, $prestamo->fresh()->fecha_vencimiento);
     }
@@ -201,9 +199,7 @@ class PrestamoTest extends TestCase
     {
         $prestamo = Prestamo::factory()->vencido()->create();
 
-        $this->actingAs($this->operador)
-            ->post(route('prestamos.renovar', $prestamo))
-            ->assertSessionHasErrors('regla');
+        $this->postJson("/api/v1/prestamos/{$prestamo->id_prestamo}/renovacion")->assertStatus(409);
 
         $this->assertFalse($prestamo->fresh()->renovado);
     }
@@ -219,41 +215,65 @@ class PrestamoTest extends TestCase
     }
 
     // ====================================
-    // VISTAS
+    // BÚSQUEDA DE LOS FORMULARIOS
     // ====================================
 
-    public function test_listados_y_pantallas_se_muestran(): void
-    {
-        $activo = Prestamo::factory()->create();
-        $vencido = Prestamo::factory()->vencido()->create();
-
-        $this->actingAs($this->operador)->get(route('prestamos.index'))->assertOk()->assertSee($activo->ejemplar->codigo_ejemplar);
-        $this->actingAs($this->operador)->get(route('prestamos.index', ['filtro' => 'vencidos']))
-            ->assertOk()->assertSee('VENCIDO')->assertDontSee($activo->ejemplar->codigo_ejemplar);
-        $this->actingAs($this->operador)->get(route('prestamos.create'))->assertOk();
-        $this->actingAs($this->operador)->get(route('prestamos.show', $activo))->assertOk();
-        $this->actingAs($this->operador)->get(route('prestamos.devolucion', $vencido))->assertOk()->assertSee('PRÉSTAMO VENCIDO');
-    }
-
-    public function test_busqueda_de_socios_y_libros_devuelve_json(): void
+    public function test_la_busqueda_de_los_formularios_usa_la_api(): void
     {
         $socio = Socio::factory()->create(['apellido' => 'Castro']);
         Prestamo::factory()->for($socio)->create();
         $ejemplar = Ejemplar::factory()->create(['codigo_ejemplar' => 'COD-001']);
         $ejemplar->libro->update(['titulo' => 'Estructuras de Datos']);
 
-        $this->actingAs($this->operador)->getJson(route('buscar.socios', ['q' => 'Cas']))
+        $this->getJson('/api/v1/socios?buscar=Cas&por_pagina=10')
             ->assertOk()
-            ->assertJsonFragment(['apellido' => 'Castro', 'prestamos_activos' => 1]);
+            ->assertJsonPath('data.0.apellido', 'Castro')
+            ->assertJsonPath('data.0.prestamos_activos', 1);
 
-        $this->actingAs($this->operador)->getJson(route('buscar.socios', ['q' => 'Ca']))->assertExactJson([]);
-
-        $this->actingAs($this->operador)->getJson(route('buscar.libros', ['q' => 'Estructuras']))
+        $this->getJson('/api/v1/libros?buscar=Estructuras&disponibles=1&por_pagina=10')
             ->assertOk()
-            ->assertJsonFragment(['titulo' => 'Estructuras de Datos', 'ejemplares_disponibles' => 1]);
+            ->assertJsonPath('data.0.titulo', 'Estructuras de Datos')
+            ->assertJsonPath('data.0.ejemplares_disponibles', 1);
 
-        $this->actingAs($this->operador)->getJson(route('buscar.ejemplares', $ejemplar->libro))
+        $this->getJson("/api/v1/libros/{$ejemplar->id_libro}/ejemplares?estado=disponible")
             ->assertOk()
-            ->assertJsonFragment(['codigo_ejemplar' => 'COD-001']);
+            ->assertJsonPath('data.0.codigo_ejemplar', 'COD-001');
+    }
+
+    // ====================================
+    // PÁGINAS
+    // ====================================
+
+    public function test_las_paginas_no_traen_datos_y_piden_el_permiso(): void
+    {
+        $prestamo = Prestamo::factory()->vencido()->create();
+        $codigo = $prestamo->ejemplar->codigo_ejemplar;
+
+        foreach ([
+            route('prestamos.index'),
+            route('prestamos.create'),
+            route('prestamos.show', $prestamo->id_prestamo),
+            route('prestamos.devolucion', $prestamo->id_prestamo),
+        ] as $pagina) {
+            $this->actingAs($this->operador)->get($pagina)
+                ->assertOk()
+                ->assertSee('data-permiso="prestamos.gestionar"', false)
+                ->assertDontSee($codigo);
+        }
+
+        $this->actingAs($this->operador)->get(route('prestamos.devolucion', $prestamo->id_prestamo))
+            ->assertSee('data-id-prestamo="'.$prestamo->id_prestamo.'"', false);
+    }
+
+    public function test_las_operaciones_ya_no_van_al_servidor_web(): void
+    {
+        $prestamo = Prestamo::factory()->create();
+
+        $this->actingAs($this->operador)->post('/prestamos', [])->assertMethodNotAllowed();
+        $this->actingAs($this->operador)->post("/prestamos/{$prestamo->id_prestamo}/devolucion")->assertMethodNotAllowed();
+        $this->actingAs($this->operador)->post("/prestamos/{$prestamo->id_prestamo}/renovacion")->assertNotFound();
+        $this->actingAs($this->operador)->get('/buscar/socios?q=abc')->assertNotFound();
+
+        $this->assertSame('activo', $prestamo->fresh()->estado);
     }
 }

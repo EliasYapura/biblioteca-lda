@@ -59,7 +59,12 @@ export function mostrarError(error, formulario) {
         return;
     }
 
-    if (error.esValidacion && formulario && marcarErrores(formulario, error.errores)) {
+    if (error.esValidacion) {
+        if (formulario && marcarErrores(formulario, error.errores)) {
+            return;
+        }
+        // Errores de campos que no están a la vista: se listan en el aviso.
+        mostrarAviso('No se pudo completar la operación:', 'danger', Object.values(error.errores).flat());
         return;
     }
 

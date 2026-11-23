@@ -439,7 +439,8 @@ catálogo oculta, como los ejemplares de cada libro, y los modifican.
 
 ### 7.1. `GET /libros` ✅
 
-`buscar` (título, autor o ISBN), `page`, `por_pagina`. Paginado de `Libro`.
+`buscar` (título, autor o ISBN), `page`, `por_pagina` y `disponibles=1` (sólo los libros con algún
+ejemplar disponible: la búsqueda de los formularios de préstamo y reserva). Paginado de `Libro`.
 
 `GET /libros/{id}` → `{ "data": Libro, "criterios": { "novedad_dias": 30 } }`: el plazo vigente explica por
 qué el libro es novedad o no, como en el listado del catálogo.
@@ -507,7 +508,8 @@ ejemplares prestados o reservados, o si ya estaba dado de baja.
 ### 8.1. `GET /socios` ✅
 
 `buscar` (apellido, nombres o DNI), `page`, `por_pagina`. Paginado de `Socio`. Con `buscar` y
-`por_pagina` chico es también la búsqueda de los formularios de préstamo y reserva.
+`por_pagina` chico es también la búsqueda de los formularios de préstamo y reserva: por eso cada
+socio del listado trae `prestamos_activos`.
 
 ### 8.2. `POST /socios` (`multipart/form-data`) ✅
 
@@ -767,6 +769,7 @@ usuarios (11.1) agrega `socio` (SocioResumen o null), para mostrar a quién pert
 | `carreras_o_materias` | string \| null | |
 | `fecha_alta` | datetime | |
 | `activo` | bool | `false` si la ficha se dio de baja |
+| `prestamos_activos` | int | Sólo en el listado (8.1): préstamos sin devolver |
 | `dni_cargado` | `{ "frente": bool, "dorso": bool }` | Sólo indica si están; las imágenes se piden aparte |
 | `estado_cuenta.sancionado` | bool | Sanción vigente |
 | `estado_cuenta.sanciones_acumuladas` | int | Contador guardado |

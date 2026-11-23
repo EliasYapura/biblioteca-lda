@@ -77,9 +77,9 @@ class SolicitudRenovacionTest extends TestCase
         $operador = Usuario::factory()->operador()->create();
         $servicio->rechazar($servicio->solicitar($prestamo), $operador->id_usuario, 'Otro socio espera el libro.');
 
-        $this->actingAs($operador)
-            ->post(route('prestamos.renovar', $prestamo))
-            ->assertSessionHasNoErrors();
+        $this->withToken($operador->createToken('web: prueba')->plainTextToken)
+            ->postJson("/api/v1/prestamos/{$prestamo->id_prestamo}/renovacion")
+            ->assertOk();
 
         $this->assertTrue($prestamo->fresh()->renovado);
     }

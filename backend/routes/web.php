@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Controllers\AuthController;
-use App\Http\Controllers\BusquedaController;
 use App\Http\Controllers\ConfiguracionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EjemplarController;
@@ -52,15 +51,14 @@ Route::middleware('auth')->group(function () {
             ->whereNumber('libro')
             ->name('libros.ejemplares.index');
 
-        // Préstamos
+        // Préstamos: sólo las páginas. El alta, la devolución y la renovación van por la
+        // API (/api/v1/prestamos).
         Route::resource('prestamos', PrestamoController::class)
-            ->only(['index', 'create', 'store', 'show']);
+            ->only(['index', 'create', 'show'])
+            ->whereNumber('prestamo');
         Route::get('prestamos/{prestamo}/devolucion', [PrestamoController::class, 'devolucion'])
+            ->whereNumber('prestamo')
             ->name('prestamos.devolucion');
-        Route::post('prestamos/{prestamo}/devolucion', [PrestamoController::class, 'devolver'])
-            ->name('prestamos.devolver');
-        Route::post('prestamos/{prestamo}/renovacion', [PrestamoController::class, 'renovar'])
-            ->name('prestamos.renovar');
 
         // Reservas
         Route::resource('reservas', ReservaController::class)
@@ -77,13 +75,6 @@ Route::middleware('auth')->group(function () {
                 Route::post('{solicitud}/aprobacion', 'aprobar')->name('aprobar');
                 Route::post('{solicitud}/rechazo', 'rechazar')->name('rechazar');
             });
-
-        // Búsquedas dinámicas (reemplazan buscar_socio.php, buscar_libro.php, etc.)
-        Route::prefix('buscar')->name('buscar.')->group(function () {
-            Route::get('socios', [BusquedaController::class, 'socios'])->name('socios');
-            Route::get('libros', [BusquedaController::class, 'libros'])->name('libros');
-            Route::get('libros/{libro}/ejemplares', [BusquedaController::class, 'ejemplares'])->name('ejemplares');
-        });
 
         // Informes
         Route::prefix('informes')->name('informes.')->controller(InformeController::class)->group(function () {

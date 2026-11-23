@@ -45,6 +45,19 @@ class LibroApiTest extends TestCase
             ->assertJsonStructure(['data' => [['descripcion', 'portada_url', 'es_novedad']], 'meta' => ['total']]);
     }
 
+    public function test_filtra_los_libros_con_ejemplares_disponibles(): void
+    {
+        Ejemplar::factory()->for(Libro::factory()->create(['titulo' => 'Redes I']))->create();
+        Ejemplar::factory()->for(Libro::factory()->create(['titulo' => 'Redes II']))->prestado()->create();
+
+        $this->comoPersonal()->getJson('/api/v1/libros?buscar=redes&disponibles=1')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.titulo', 'Redes I');
+
+        $this->getJson('/api/v1/libros?buscar=redes')->assertJsonCount(2, 'data');
+    }
+
     public function test_registra_un_libro_con_sus_ejemplares_y_la_portada(): void
     {
         $respuesta = $this->comoPersonal()->post('/api/v1/libros', $this->datos([

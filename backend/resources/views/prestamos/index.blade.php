@@ -1,6 +1,11 @@
 @extends('layouts.app')
 
 @section('title', 'Gestión de Préstamos')
+@section('permiso', 'prestamos.gestionar')
+
+@push('scripts')
+    @vite('resources/js/paginas/prestamos/listado.js')
+@endpush
 
 @section('actions')
     <a href="{{ route('prestamos.create') }}" class="btn btn-primary">
@@ -8,22 +13,21 @@
     </a>
 @endsection
 
+{{-- Sin datos: resources/js/paginas/prestamos/listado.js los pide a GET /api/v1/prestamos?estado=. --}}
 @section('content')
-    <ul class="nav nav-pills mb-3">
-        @foreach ($filtros as $clave => $etiqueta)
+    <ul class="nav nav-pills mb-3" id="filtros">
+        @foreach (['activos' => 'Activos', 'vencidos' => 'Vencidos', 'devueltos' => 'Devueltos', 'todos' => 'Todos'] as $clave => $etiqueta)
             <li class="nav-item">
-                <a class="nav-link @if ($filtro === $clave) active @endif" href="{{ route('prestamos.index', ['filtro' => $clave]) }}">
-                    {{ $etiqueta }}
-                </a>
+                <a class="nav-link" data-filtro="{{ $clave }}" href="{{ route('prestamos.index', ['filtro' => $clave]) }}">{{ $etiqueta }}</a>
             </li>
         @endforeach
     </ul>
 
     <div class="card">
         <div class="card-header">
-            <h5 class="mb-0">Préstamos {{ mb_strtolower($filtros[$filtro]) }}</h5>
+            <h5 class="mb-0">Préstamos <span id="titulo-filtro"></span></h5>
         </div>
-        <div class="card-body">
+        <div class="card-body" id="listado">
             <div class="table-responsive">
                 <table class="table table-hover align-middle">
                     <thead>
@@ -39,109 +43,55 @@
                             <th>Acciones</th>
                         </tr>
                     </thead>
-                    <tbody>
-                        @forelse ($prestamos as $prestamo)
-                            @php($vencido = $prestamo->estaVencido())
-                            <tr class="{{ $vencido ? 'table-danger' : '' }}">
-                                <td>{{ $prestamo->socio->nombre_completo }}</td>
-                                <td>{{ $prestamo->socio->dni }}</td>
-                                <td>
-                                    <strong>{{ $prestamo->ejemplar->libro->titulo }}</strong><br>
-                                    <small class="text-muted">{{ $prestamo->ejemplar->libro->autor }}</small>
-                                </td>
-                                <td><code>{{ $prestamo->ejemplar->codigo_ejemplar }}</code></td>
-                                <td>
-                                    <span class="badge bg-{{ $prestamo->tipo === 'sala' ? 'secondary' : 'primary' }}">
-                                        {{ $prestamo->tipo === 'sala' ? 'Sala' : 'Normal' }}
-                                    </span>
-                                </td>
-                                <td>{{ $prestamo->fecha_retiro->format('d/m/Y H:i') }}</td>
-                                <td>
-                                    {{ $prestamo->fecha_vencimiento->format('d/m/Y H:i') }}
-                                    @if ($prestamo->estaActivo())
-                                        <br>
-                                        @if ($vencido)
-                                            <small class="text-danger fw-bold">{{ $prestamo->diasRetraso() }} día(s) de retraso</small>
-                                        @else
-                                            <small class="text-muted">{{ (int) now()->diffInDays($prestamo->fecha_vencimiento) }} día(s) restantes</small>
-                                        @endif
-                                    @endif
-                                </td>
-                                <td>
-                                    @if ($vencido)
-                                        <span class="badge bg-danger">VENCIDO</span>
-                                    @elseif ($prestamo->estaActivo())
-                                        <span class="badge bg-warning text-dark">Activo</span>
-                                    @else
-                                        <span class="badge bg-success">Devuelto</span>
-                                    @endif
-                                    @if ($prestamo->renovado)
-                                        <br><small class="text-info">Renovado</small>
-                                    @endif
-                                </td>
-                                <td>
-                                    <div class="btn-group btn-group-sm" role="group">
-                                        @if ($prestamo->estaActivo())
-                                            <a href="{{ route('prestamos.devolucion', $prestamo) }}" class="btn btn-success" title="Devolver">
-                                                <i class="bi bi-box-arrow-in-down"></i>
-                                            </a>
-                                            @if ($prestamo->puedeRenovarse())
-                                                <button type="button" class="btn btn-info" title="Renovar"
-                                                    data-bs-toggle="modal" data-bs-target="#modalRenovar"
-                                                    data-renovar-action="{{ route('prestamos.renovar', $prestamo) }}">
-                                                    <i class="bi bi-arrow-repeat"></i>
-                                                </button>
-                                            @endif
-                                        @endif
-                                        <a href="{{ route('prestamos.show', $prestamo) }}" class="btn btn-secondary" title="Ver detalles">
-                                            <i class="bi bi-eye"></i>
-                                        </a>
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="9" class="text-center text-muted">No hay préstamos que mostrar para este filtro</td>
-                            </tr>
-                        @endforelse
+                    <tbody data-estado="datos" class="d-none" data-lista></tbody>
+                    <tbody data-estado="cargando">
+                        <tr><td colspan="9" class="text-center text-muted">Cargando…</td></tr>
+                    </tbody>
+                    <tbody data-estado="vacio" class="d-none">
+                        <tr><td colspan="9" class="text-center text-muted">No hay préstamos que mostrar para este filtro</td></tr>
                     </tbody>
                 </table>
             </div>
 
-            {{ $prestamos->links() }}
+            <div data-paginacion></div>
         </div>
     </div>
 
-    <div class="modal fade" id="modalRenovar" tabindex="-1" aria-labelledby="modalRenovarTitulo" aria-hidden="true">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header bg-info text-white">
-                    <h5 class="modal-title" id="modalRenovarTitulo">Renovar Préstamo</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+    <template id="fila-prestamo">
+        <tr>
+            <td data-campo="socio_nombre"></td>
+            <td data-campo="socio.dni"></td>
+            <td>
+                <strong data-campo="libro.titulo"></strong><br>
+                <small class="text-muted" data-campo="libro.autor"></small>
+            </td>
+            <td><code data-campo="ejemplar.codigo_ejemplar"></code></td>
+            <td><span class="badge" data-tipo data-campo="tipo_etiqueta"></span></td>
+            <td data-campo="retiro"></td>
+            <td>
+                <span data-campo="vencimiento"></span>
+                <span class="d-none" data-plazo><br><small data-campo="plazo"></small></span>
+            </td>
+            <td>
+                <span class="badge" data-estado-prestamo></span>
+                <span class="d-none" data-si="renovado"><br><small class="text-info">Renovado</small></span>
+            </td>
+            <td>
+                <div class="btn-group btn-group-sm" role="group">
+                    <a data-href="{{ url('prestamos') }}/{id_prestamo}/devolucion" class="btn btn-success d-none" title="Devolver" data-devolver>
+                        <i class="bi bi-box-arrow-in-down"></i>
+                    </a>
+                    <button type="button" class="btn btn-info d-none" title="Renovar" data-renovar
+                        data-bs-toggle="modal" data-bs-target="#modalRenovar">
+                        <i class="bi bi-arrow-repeat"></i>
+                    </button>
+                    <a data-href="{{ url('prestamos') }}/{id_prestamo}" class="btn btn-secondary" title="Ver detalles">
+                        <i class="bi bi-eye"></i>
+                    </a>
                 </div>
-                <form method="POST" action="#" id="formRenovar">
-                    @csrf
-                    <div class="modal-body">
-                        <p>¿Confirma la renovación del préstamo?</p>
-                        <ul class="mb-0">
-                            <li>El nuevo vencimiento será a <strong>7 días hábiles desde hoy</strong>, a las 18:00.</li>
-                            <li>Un préstamo solo puede renovarse <strong>una vez</strong>.</li>
-                        </ul>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                        <button type="submit" class="btn btn-info">Confirmar Renovación</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-@endsection
+            </td>
+        </tr>
+    </template>
 
-@push('scripts')
-    <script>
-        document.getElementById('modalRenovar').addEventListener('show.bs.modal', function (event) {
-            document.getElementById('formRenovar').action = event.relatedTarget.dataset.renovarAction;
-        });
-    </script>
-@endpush
+    @include('prestamos._modal-renovar')
+@endsection

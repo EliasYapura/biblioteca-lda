@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\ActualizarLibroRequest;
-use App\Http\Requests\Api\ListadoRequest;
+use App\Http\Requests\Api\ListadoLibrosRequest;
 use App\Http\Requests\Api\PortadaRequest;
 use App\Http\Requests\DarDeBajaRequest;
 use App\Http\Requests\StoreLibroRequest;
@@ -25,14 +25,15 @@ use Illuminate\Http\Response;
 class LibroController extends Controller
 {
     /**
-     * GET /api/v1/libros?buscar=
+     * GET /api/v1/libros?buscar=&disponibles=1
      */
-    public function index(ListadoRequest $request): AnonymousResourceCollection
+    public function index(ListadoLibrosRequest $request): AnonymousResourceCollection
     {
         $this->fijarCriterioDeNovedad();
 
         $libros = Libro::activos()
             ->buscar(trim((string) $request->query('buscar')))
+            ->when($request->soloDisponibles(), fn ($q) => $q->conEjemplaresDisponibles())
             ->conDisponibles()
             ->orderBy('titulo')
             ->orderBy('id_libro')
