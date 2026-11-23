@@ -30,8 +30,12 @@ class ReservaRepositorioLocal implements ReservaRepositorio {
   Future<List<ReservaDetallada>> historial() async {
     await DemoraSimulada.breve();
 
+    // Igual que la API: de la que se cerró (retiro o cancelación) más recientemente
+    // a la más antigua.
+    DateTime cierre(Reserva r) =>
+        r.fechaRetiro ?? r.fechaCancelacion ?? r.fechaCreacion;
     final lista = _mias().where((r) => !r.estaPendiente).toList()
-      ..sort((a, b) => b.fechaCreacion.compareTo(a.fechaCreacion));
+      ..sort((a, b) => cierre(b).compareTo(cierre(a)));
 
     return lista.map(_detallar).toList();
   }

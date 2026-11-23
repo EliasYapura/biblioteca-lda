@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:biblioteca_movil/core/reglas/reglas_biblioteca.dart';
 import 'package:biblioteca_movil/datos/api/almacen_credenciales.dart';
 import 'package:biblioteca_movil/datos/api/catalogo_repositorio_api.dart';
 import 'package:biblioteca_movil/datos/api/cliente_api.dart';
@@ -15,11 +16,13 @@ import 'package:flutter_test/flutter_test.dart';
 /// Usa los mismos repositorios que la aplicación, sin dobles: lo único que verifica es
 /// que el contrato que entiende la app es el que responde el servidor. No corre con la
 /// suite normal (`flutter test` sólo mira `test/`), porque necesita un servidor
-/// levantado con los datos de demostración:
+/// levantado con los datos de demostración recién sembrados. Para no borrar la base de
+/// desarrollo, puede ser una base SQLite aparte (README, "Contra el backend real"):
 ///
 /// ```
 /// cd backend
-/// php artisan migrate:fresh --seed      # con SEED_DEMO_PASSWORD definida
+/// export DB_CONNECTION=sqlite DB_DATABASE=/tmp/integracion.sqlite SEED_DEMO_PASSWORD=…
+/// php artisan migrate:fresh --seed --force
 /// php artisan serve --port=8123
 ///
 /// cd mobile
@@ -141,6 +144,13 @@ void main() {
     expect(cancelada.reserva.estado, EstadoReserva.cancelada);
     expect(cancelada.reserva.motivoCancelacion, 'Prueba de integración');
 
+    // Sin motivo, el servidor registra uno que dice desde dónde se canceló: reconoce a
+    // la aplicación por el nombre del token que se pidió al ingresar.
+    final otra = await reservas.crear(idEjemplar: detalle.ejemplares.first.idEjemplar, fechaRetiro: retiro);
+    await reservas.cancelar(otra.reserva.idReserva, '');
+    final sinMotivo = (await reservas.historial()).firstWhere((r) => r.reserva.idReserva == otra.reserva.idReserva);
+    expect(sinMotivo.reserva.motivoCancelacion, 'Cancelada por el socio desde la aplicación.');
+
     final token = await almacen.leerToken();
     await sesion.cerrarSesion();
     expect(await almacen.leerToken(), isNull);
@@ -149,5 +159,41 @@ void main() {
     final viejo = ClienteApi(base: url!, token: () => token);
     addTearDown(viejo.cerrar);
     await expectLater(PrestamoRepositorioApi(viejo).activos(), throwsA(isA<SesionVencidaExcepcion>()));
+  }, skip: sinServidor);
+
+  test('el socio pide la renovación de un préstamo y no puede pedirla dos veces', () async {
+    final abierta = await sesion.ingresar(nombreUsuario: 'valeria.acosta', password: clave!);
+    addTearDown(sesion.cerrarSesion);
+    final prestamos = PrestamoRepositorioApi(api);
+
+    // El préstamo que la aplicación ofrecería renovar. Con los datos recién sembrados
+    // siempre hay uno; si la prueba ya corrió, los pedidos quedan pendientes.
+    final activos = await prestamos.activos();
+    final renovables = activos.where(
+      (item) =>
+          ReglasBiblioteca.motivoNoPuedeSolicitarRenovacion(
+            item: item,
+            socio: abierta.socio,
+            prestamosDelSocio: [for (final a in activos) a.prestamo],
+          ) ==
+          null,
+    );
+    if (renovables.isEmpty) {
+      markTestSkipped('No queda un préstamo sin pedido de renovación: volver a sembrar la base.');
+      return;
+    }
+    final item = renovables.first;
+
+    final solicitud = await prestamos.solicitarRenovacion(item.prestamo.idPrestamo);
+    expect(solicitud.idPrestamo, item.prestamo.idPrestamo);
+    expect(solicitud.estaPendiente, isTrue);
+
+    // El préstamo no cambia hasta que la biblioteca resuelva, pero ya trae el pedido.
+    final actualizado = (await prestamos.activos()).firstWhere((a) => a.prestamo.idPrestamo == item.prestamo.idPrestamo);
+    expect(actualizado.tieneSolicitudPendiente, isTrue);
+    expect(actualizado.prestamo.fechaVencimiento, item.prestamo.fechaVencimiento);
+    expect((await prestamos.solicitudes()).map((s) => s.idSolicitud), contains(solicitud.idSolicitud));
+
+    await expectLater(prestamos.solicitarRenovacion(item.prestamo.idPrestamo), throwsA(isA<ReglaNegocioExcepcion>()));
   }, skip: sinServidor);
 }

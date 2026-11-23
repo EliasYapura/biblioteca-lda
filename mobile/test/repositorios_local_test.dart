@@ -545,6 +545,42 @@ void main() {
       expect(cancelada.reserva.fechaCancelacion, isNotNull);
     });
 
+    test('el historial va de la última reserva cerrada a la primera', () async {
+      // Igual que la API: cuenta cuándo se retiró o se canceló, no cuándo se pidió.
+      final idSocio = sesion.sesionActual!.socio.idSocio;
+      DateTime hace(int dias) =>
+          DateTime.now().subtract(Duration(days: dias));
+      Reserva cerrada(
+        int id,
+        int idLibro, {
+        required DateTime creada,
+        DateTime? retirada,
+        DateTime? cancelada,
+      }) => Reserva(
+        idReserva: id,
+        idSocio: idSocio,
+        idEjemplar: base.ejemplaresDeLibro(idLibro).first.idEjemplar,
+        fechaInicio: creada,
+        fechaFin: creada,
+        estado: retirada != null
+            ? EstadoReserva.ejecutada
+            : EstadoReserva.cancelada,
+        fechaCreacion: creada,
+        fechaRetiro: retirada,
+        fechaCancelacion: cancelada,
+      );
+
+      // La 900 se pidió antes, pero se cerró después.
+      base.reservas
+        ..add(cerrada(900, 1, creada: hace(10), cancelada: hace(1)))
+        ..add(cerrada(901, 2, creada: hace(5), retirada: hace(4)));
+
+      expect(
+        (await reservas.historial()).map((r) => r.reserva.idReserva),
+        [900, 901],
+      );
+    });
+
     test('no se puede cancelar una reserva de otro socio', () async {
       // La reserva 1 de los datos sembrados pertenece al socio 1.
       expect(

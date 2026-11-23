@@ -102,11 +102,23 @@ forma del backend, e inyectan un almacén en memoria y un servicio de avisos ine
 
 `test_integracion/api_real_test.dart` corre los repositorios de la aplicación, sin dobles,
 contra el servidor Laravel con los datos de demostración: catálogo, ingreso, circulación,
-reserva, cancelación, cierre de sesión y token revocado. No es parte de `flutter test`
-porque necesita el servidor levantado:
+reserva, cancelación (con el motivo que el servidor registra para la aplicación), pedido de
+renovación, cierre de sesión y token revocado. No es parte de `flutter test` porque necesita
+el servidor levantado con los datos recién sembrados.
+
+Para no borrar la base de desarrollo, el servidor puede usar una base SQLite aparte, sólo
+para la prueba (las variables de entorno tienen prioridad sobre el `.env`):
 
 ```bash
-API_REAL_URL=http://127.0.0.1:8000/api/v1 API_REAL_CLAVE=<SEED_DEMO_PASSWORD> \n  flutter test test_integracion/api_real_test.dart
+cd backend
+touch /tmp/integracion.sqlite
+export DB_CONNECTION=sqlite DB_DATABASE=/tmp/integracion.sqlite SEED_DEMO_PASSWORD=<una clave de prueba>
+php artisan migrate:fresh --seed --force
+php artisan serve --port=8123
+
+cd mobile    # en otra terminal
+API_REAL_URL=http://127.0.0.1:8123/api/v1 API_REAL_CLAVE=<la misma clave> \
+  flutter test test_integracion/api_real_test.dart
 ```
 
 Sin esas variables, sus pruebas se saltean.
