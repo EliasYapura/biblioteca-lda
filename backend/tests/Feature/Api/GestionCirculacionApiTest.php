@@ -311,6 +311,29 @@ class GestionCirculacionApiTest extends TestCase
             ->assertJsonPath('data.motivo_resolucion', 'Hay otro socio esperando el libro');
     }
 
+    public function test_las_resueltas_traen_quien_las_resolvio_solo_para_el_personal(): void
+    {
+        $pendiente = $this->solicitud(now()->subDay());
+        $resuelta = $this->solicitud(now()->subDays(2));
+        $operador = Usuario::factory()->operador()->create(['nombre_usuario' => 'operador.turno']);
+        app(SolicitudRenovacionService::class)->rechazar($resuelta, $operador->id_usuario, 'Otro socio espera el libro');
+
+        $this->como($operador)->getJson('/api/v1/solicitudes-renovacion?estado=resueltas')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id_solicitud', $resuelta->id_solicitud)
+            ->assertJsonPath('data.0.resuelta_por', 'operador.turno')
+            ->assertJsonStructure(['data' => [['prestamo' => ['ejemplar' => ['codigo_ejemplar']]]]]);
+
+        $socio = Usuario::factory()->create(['rol' => Usuario::ROL_SOCIO, 'id_socio' => $resuelta->id_socio]);
+        $this->como($socio)->getJson('/api/v1/solicitudes-renovacion?estado=resueltas')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonMissingPath('data.0.resuelta_por');
+
+        $this->assertNotSame($pendiente->id_solicitud, $resuelta->id_solicitud);
+    }
+
     public function test_el_socio_no_resuelve_solicitudes(): void
     {
         $solicitud = $this->solicitud(now());
@@ -329,6 +352,10 @@ class GestionCirculacionApiTest extends TestCase
 
     private function como(Usuario $usuario): static
     {
+        // Entre pedidos del mismo test, el guard conserva el usuario del primero: se
+        // olvida para que el pedido siguiente se autentique con el token nuevo.
+        $this->app['auth']->forgetGuards();
+
         return $this->withToken($usuario->createToken('prueba')->plainTextToken);
     }
 

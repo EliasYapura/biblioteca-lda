@@ -19,7 +19,7 @@ class ResolverSolicitudRenovacionRequest extends FormRequest
 
     public function rules(): array
     {
-        $obligatorio = $this->routeIs('solicitudes.rechazar', 'api.solicitudes.rechazar');
+        $obligatorio = $this->routeIs('api.solicitudes.rechazar');
 
         return [
             'motivo' => [

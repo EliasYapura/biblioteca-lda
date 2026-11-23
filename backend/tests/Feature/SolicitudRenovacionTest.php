@@ -135,10 +135,9 @@ class SolicitudRenovacionTest extends TestCase
         $solicitud = app(SolicitudRenovacionService::class)->solicitar($prestamo);
         $vencimientoOriginal = $prestamo->fecha_vencimiento;
 
-        $this->actingAs(Usuario::factory()->operador()->create())
-            ->post(route('solicitudes.aprobar', $solicitud))
-            ->assertRedirect(route('solicitudes.index'))
-            ->assertSessionHas('success');
+        $this->comoOperador()
+            ->postJson("/api/v1/solicitudes-renovacion/{$solicitud->id_solicitud}/aprobacion")
+            ->assertOk();
 
         $prestamo = $prestamo->fresh();
         $this->assertTrue($prestamo->renovado);
@@ -149,32 +148,16 @@ class SolicitudRenovacionTest extends TestCase
         );
     }
 
-    public function test_la_bandeja_muestra_el_resultado_una_sola_vez(): void
-    {
-        [, $prestamo] = $this->socioConPrestamo();
-        $solicitud = app(SolicitudRenovacionService::class)->solicitar($prestamo);
-
-        $pagina = $this->actingAs(Usuario::factory()->operador()->create())
-            ->followingRedirects()
-            ->post(route('solicitudes.aprobar', $solicitud))
-            ->assertOk()
-            ->getContent();
-
-        // El layout ya muestra el título y los mensajes; la vista no los repite.
-        $this->assertSame(1, substr_count($pagina, 'Renovación aprobada. El préstamo quedó renovado.'));
-        $this->assertSame(1, substr_count($pagina, '>Solicitudes de renovación</h1>'));
-    }
-
     public function test_al_rechazar_no_se_renueva_y_queda_el_motivo(): void
     {
         [, $prestamo] = $this->socioConPrestamo();
         $solicitud = app(SolicitudRenovacionService::class)->solicitar($prestamo);
 
-        $this->actingAs(Usuario::factory()->operador()->create())
-            ->post(route('solicitudes.rechazar', $solicitud), [
+        $this->comoOperador()
+            ->postJson("/api/v1/solicitudes-renovacion/{$solicitud->id_solicitud}/rechazo", [
                 'motivo' => 'El ejemplar tiene una reserva pendiente de otro socio',
             ])
-            ->assertRedirect(route('solicitudes.index'));
+            ->assertOk();
 
         $solicitud = $solicitud->fresh();
         $this->assertSame(SolicitudRenovacion::ESTADO_RECHAZADA, $solicitud->estado);
@@ -187,9 +170,10 @@ class SolicitudRenovacionTest extends TestCase
         [, $prestamo] = $this->socioConPrestamo();
         $solicitud = app(SolicitudRenovacionService::class)->solicitar($prestamo);
 
-        $this->actingAs(Usuario::factory()->operador()->create())
-            ->post(route('solicitudes.rechazar', $solicitud), ['motivo' => ''])
-            ->assertSessionHasErrors('motivo');
+        $this->comoOperador()
+            ->postJson("/api/v1/solicitudes-renovacion/{$solicitud->id_solicitud}/rechazo", ['motivo' => ''])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['motivo'], 'errores');
 
         $this->assertTrue($solicitud->fresh()->estaPendiente());
     }
@@ -231,15 +215,40 @@ class SolicitudRenovacionTest extends TestCase
             ->assertSessionHas('error');
     }
 
-    public function test_la_bandeja_lista_las_pendientes(): void
+    public function test_la_bandeja_lista_las_pendientes_por_la_api(): void
     {
         [, $prestamo] = $this->socioConPrestamo();
         app(SolicitudRenovacionService::class)->solicitar($prestamo);
+        $titulo = $prestamo->ejemplar->libro->titulo;
 
+        $this->comoOperador()
+            ->getJson('/api/v1/solicitudes-renovacion?estado=pendiente')
+            ->assertOk()
+            ->assertJsonPath('data.0.prestamo.libro.titulo', $titulo);
+
+        // La página sólo trae el diseño: los datos los pide el navegador.
         $this->actingAs(Usuario::factory()->operador()->create())
             ->get(route('solicitudes.index'))
             ->assertOk()
-            ->assertSee($prestamo->ejemplar->libro->titulo);
+            ->assertSee('data-permiso="solicitudes.resolver"', false)
+            ->assertDontSee($titulo);
+    }
+
+    public function test_la_aprobacion_y_el_rechazo_ya_no_van_al_servidor_web(): void
+    {
+        [, $prestamo] = $this->socioConPrestamo();
+        $solicitud = app(SolicitudRenovacionService::class)->solicitar($prestamo);
+        $operador = Usuario::factory()->operador()->create();
+
+        $this->actingAs($operador)->post("/solicitudes-renovacion/{$solicitud->id_solicitud}/aprobacion")->assertNotFound();
+        $this->actingAs($operador)->post("/solicitudes-renovacion/{$solicitud->id_solicitud}/rechazo", ['motivo' => 'Prueba'])->assertNotFound();
+
+        $this->assertTrue($solicitud->fresh()->estaPendiente());
+    }
+
+    private function comoOperador(): static
+    {
+        return $this->withToken(Usuario::factory()->operador()->create()->createToken('web: prueba')->plainTextToken);
     }
 
     /**

@@ -632,9 +632,11 @@ Sin cuerpo. **No renueva**: deja una solicitud pendiente que resuelve el persona
 
 ### 9.7. `GET /solicitudes-renovacion` ✅
 
-`estado`: `pendiente`, `aprobada`, `rechazada` o `todas` (por defecto). Las pendientes, por orden
-de llegada, como una bandeja; las demás, de la más reciente a la más antigua. Paginado de `SolicitudRenovacion`. El socio ve sólo las suyas; la bandeja del
-personal pide `estado=pendiente`.
+`estado`: `pendiente`, `aprobada`, `rechazada`, `resueltas` (aprobadas y rechazadas) o `todas` (por
+defecto). Las pendientes, por orden de llegada, como una bandeja; las resueltas, de la última
+resolución a la primera; las demás, de la más reciente a la más antigua. Paginado de
+`SolicitudRenovacion`. El socio ve sólo las suyas; la bandeja del personal pide `estado=pendiente`
+y `estado=resueltas`.
 
 ### 9.8. Aprobación y rechazo ✅
 
@@ -819,7 +821,8 @@ o null).
 
 `id_solicitud`, `id_prestamo`, `id_socio`, `fecha_solicitud`, `estado` (`pendiente` | `aprobada`
 | `rechazada`), `fecha_resolucion`, `motivo_resolucion` y, nuevo, `prestamo`: el préstamo con su
-libro y su socio, que la bandeja del personal necesita para resolver. No informa quién la resolvió.
+libro, su ejemplar y su socio, que la bandeja del personal necesita para resolver. Al personal le agrega
+`resuelta_por` (el nombre de usuario de quien la resolvió); al socio no se lo informa.
 
 ### Reserva ✅
 

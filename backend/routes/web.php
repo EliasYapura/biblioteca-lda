@@ -66,13 +66,10 @@ Route::middleware('auth')->group(function () {
             ->only(['index', 'create', 'show'])
             ->whereNumber('reserva');
 
-        // Solicitudes de renovación pedidas por los socios desde la aplicación móvil
-        Route::prefix('solicitudes-renovacion')->name('solicitudes.')
-            ->controller(SolicitudRenovacionController::class)->group(function () {
-                Route::get('/', 'index')->name('index');
-                Route::post('{solicitud}/aprobacion', 'aprobar')->name('aprobar');
-                Route::post('{solicitud}/rechazo', 'rechazar')->name('rechazar');
-            });
+        // Solicitudes de renovación pedidas por los socios desde la aplicación móvil: sólo
+        // la bandeja. La aprobación y el rechazo van por la API (/api/v1/solicitudes-renovacion).
+        Route::get('solicitudes-renovacion', [SolicitudRenovacionController::class, 'index'])
+            ->name('solicitudes.index');
 
         // Informes
         Route::prefix('informes')->name('informes.')->controller(InformeController::class)->group(function () {

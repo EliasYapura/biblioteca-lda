@@ -17,7 +17,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
  */
 class SolicitudRenovacionController extends Controller
 {
-    private const RELACIONES = ['prestamo.ejemplar.libro', 'prestamo.socio'];
+    private const RELACIONES = ['prestamo.ejemplar.libro', 'prestamo.socio', 'usuarioResuelve'];
 
     public function __construct(private SolicitudRenovacionService $solicitudes) {}
 
@@ -34,12 +34,17 @@ class SolicitudRenovacionController extends Controller
         $solicitudes = SolicitudRenovacion::query()
             ->visiblesPara($request->user())
             ->with(self::RELACIONES)
-            ->when($estado !== ListadoSolicitudesRequest::TODAS, fn ($q) => $q->where('estado', $estado))
-            ->when(
-                $estado === ListadoSolicitudesRequest::PENDIENTE,
-                fn ($q) => $q->orderBy('fecha_solicitud')->orderBy('id_solicitud'),
-                fn ($q) => $q->orderByDesc('fecha_solicitud')->orderByDesc('id_solicitud'),
-            )
+            ->tap(fn ($q) => match ($estado) {
+                ListadoSolicitudesRequest::PENDIENTE => $q->pendientes()
+                    ->orderBy('fecha_solicitud')->orderBy('id_solicitud'),
+                // De la última resolución a la primera, como el historial del mostrador.
+                ListadoSolicitudesRequest::RESUELTAS => $q->resueltas()
+                    ->orderByDesc('fecha_resolucion')->orderByDesc('id_solicitud'),
+                ListadoSolicitudesRequest::TODAS => $q
+                    ->orderByDesc('fecha_solicitud')->orderByDesc('id_solicitud'),
+                default => $q->where('estado', $estado)
+                    ->orderByDesc('fecha_solicitud')->orderByDesc('id_solicitud'),
+            })
             ->paginate($request->porPagina())
             ->withQueryString();
 

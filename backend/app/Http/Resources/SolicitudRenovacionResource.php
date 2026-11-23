@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\SolicitudRenovacion;
+use App\Support\Permiso;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -23,6 +24,11 @@ class SolicitudRenovacionResource extends JsonResource
             'estado' => $this->estado,
             'fecha_resolucion' => $this->fecha_resolucion?->toIso8601String(),
             'motivo_resolucion' => $this->motivo_resolucion,
+            // Quién la resolvió: sólo para el personal, que lo ve en la bandeja.
+            'resuelta_por' => $this->when(
+                $this->relationLoaded('usuarioResuelve') && $request->user()?->tienePermiso(Permiso::SOLICITUDES_RESOLVER),
+                fn () => $this->usuarioResuelve?->nombre_usuario,
+            ),
             // Lo que la bandeja del personal necesita para resolver: de qué libro y de quién
             // es el préstamo, y cuándo vence. Sólo si se cargó, para no repetir la solicitud
             // dentro del préstamo que ya la incluye.
@@ -34,6 +40,7 @@ class SolicitudRenovacionResource extends JsonResource
                 'estado' => $this->prestamo->estado,
                 'vencido' => $this->prestamo->estaVencido(),
                 'libro' => new LibroResumenResource($this->prestamo->ejemplar->libro),
+                'ejemplar' => new EjemplarResumenResource($this->prestamo->ejemplar),
                 'socio' => new SocioResumenResource($this->prestamo->socio),
             ]),
         ];

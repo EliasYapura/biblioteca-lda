@@ -1,159 +1,111 @@
 @extends('layouts.app')
 
 @section('title', 'Solicitudes de renovación')
+@section('permiso', 'solicitudes.resolver')
 
+@push('scripts')
+    @vite('resources/js/paginas/solicitudes/bandeja.js')
+@endpush
+
+{{--
+    Sin datos: resources/js/paginas/solicitudes/bandeja.js los pide a
+    GET /api/v1/solicitudes-renovacion y resuelve con aprobación o rechazo por la API.
+--}}
 @section('content')
-    {{-- El título y los mensajes de éxito o error los muestra el layout. --}}
     <p class="text-muted mb-3">
         Pedidos que los socios hacen desde la aplicación móvil. La renovación se
         aplica recién cuando se aprueba la solicitud.
     </p>
 
-    <ul class="nav nav-tabs mb-3">
+    <ul class="nav nav-tabs mb-3" id="pestanas">
         <li class="nav-item">
-            <a class="nav-link @if ($estado === \App\Models\SolicitudRenovacion::ESTADO_PENDIENTE) active @endif"
-               href="{{ route('solicitudes.index') }}">
+            <a class="nav-link" data-pestana="pendiente" href="{{ route('solicitudes.index') }}">
                 Pendientes
-                @if ($pendientes > 0)
-                    <span class="badge bg-warning text-dark ms-1">{{ $pendientes }}</span>
-                @endif
+                {{-- Lo completa marco.js, igual que el contador del menú. --}}
+                <span class="badge bg-warning text-dark ms-1 d-none" data-contador="solicitudes"></span>
             </a>
         </li>
         <li class="nav-item">
-            <a class="nav-link @if ($estado !== \App\Models\SolicitudRenovacion::ESTADO_PENDIENTE) active @endif"
-               href="{{ route('solicitudes.index', ['estado' => 'resueltas']) }}">
+            <a class="nav-link" data-pestana="resueltas" href="{{ route('solicitudes.index', ['estado' => 'resueltas']) }}">
                 Resueltas
             </a>
         </li>
     </ul>
 
-    @if ($solicitudes->isEmpty())
-        <div class="alert alert-light border text-center py-4">
+    <div id="bandeja">
+        <p class="text-muted" data-estado="cargando">Cargando…</p>
+
+        <div class="alert alert-light border text-center py-4 d-none" data-estado="vacio">
             <i class="bi bi-inbox fs-3 d-block mb-2 text-muted"></i>
-            @if ($estado === \App\Models\SolicitudRenovacion::ESTADO_PENDIENTE)
-                No hay solicitudes esperando resolución.
-            @else
-                Todavía no se resolvió ninguna solicitud.
-            @endif
+            <span data-mensaje-vacio></span>
         </div>
-    @else
-        <div class="card">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Socio</th>
-                            <th>Libro</th>
-                            <th>Vencimiento actual</th>
-                            <th>Solicitada</th>
-                            @if ($estado === \App\Models\SolicitudRenovacion::ESTADO_PENDIENTE)
-                                <th class="text-end">Acciones</th>
-                            @else
-                                <th>Estado</th>
-                                <th>Resuelta por</th>
-                            @endif
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($solicitudes as $solicitud)
-                            @php $prestamo = $solicitud->prestamo; @endphp
+
+        <div class="d-none" data-estado="datos">
+            <div class="card">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
                             <tr>
-                                <td>
-                                    <a href="{{ route('socios.show', $solicitud->id_socio) }}">
-                                        {{ $solicitud->socio->nombre_completo }}
-                                    </a>
-                                    <div class="small text-muted">DNI {{ $solicitud->socio->dni }}</div>
-                                </td>
-                                <td>
-                                    {{ $prestamo->ejemplar->libro->titulo }}
-                                    <div class="small text-muted">
-                                        Ejemplar {{ $prestamo->ejemplar->codigo_ejemplar }}
-                                    </div>
-                                </td>
-                                <td>
-                                    {{ $prestamo->fecha_vencimiento->format('d/m/Y H:i') }}
-                                    @if ($prestamo->estaVencido())
-                                        <span class="badge bg-danger ms-1">Vencido</span>
-                                    @endif
-                                </td>
-                                <td>{{ $solicitud->fecha_solicitud->format('d/m/Y H:i') }}</td>
-
-                                @if ($estado === \App\Models\SolicitudRenovacion::ESTADO_PENDIENTE)
-                                    <td class="text-end text-nowrap">
-                                        <form method="POST" class="d-inline"
-                                              action="{{ route('solicitudes.aprobar', $solicitud) }}">
-                                            @csrf
-                                            <button type="submit" class="btn btn-sm btn-success">
-                                                <i class="bi bi-check-lg"></i> Aprobar
-                                            </button>
-                                        </form>
-                                        <button type="button" class="btn btn-sm btn-outline-danger"
-                                                data-bs-toggle="modal"
-                                                data-bs-target="#rechazo-{{ $solicitud->id_solicitud }}">
-                                            <i class="bi bi-x-lg"></i> Rechazar
-                                        </button>
-                                    </td>
-                                @else
-                                    <td>
-                                        <span class="badge {{ $solicitud->claseEstado() }}">
-                                            {{ $solicitud->etiquetaEstado() }}
-                                        </span>
-                                        @if ($solicitud->motivo_resolucion)
-                                            <div class="small text-muted">{{ $solicitud->motivo_resolucion }}</div>
-                                        @endif
-                                    </td>
-                                    <td>
-                                        {{ $solicitud->usuarioResuelve?->nombre_usuario ?? '—' }}
-                                        <div class="small text-muted">
-                                            {{ $solicitud->fecha_resolucion?->format('d/m/Y H:i') }}
-                                        </div>
-                                    </td>
-                                @endif
+                                <th>Socio</th>
+                                <th>Libro</th>
+                                <th>Vencimiento actual</th>
+                                <th>Solicitada</th>
+                                <th class="text-end" data-columna="pendiente">Acciones</th>
+                                <th data-columna="resueltas">Estado</th>
+                                <th data-columna="resueltas">Resuelta por</th>
                             </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        <div class="mt-3">{{ $solicitudes->links() }}</div>
-
-        {{-- Un modal por solicitud pendiente: el rechazo exige explicar el motivo. --}}
-        @if ($estado === \App\Models\SolicitudRenovacion::ESTADO_PENDIENTE)
-            @foreach ($solicitudes as $solicitud)
-                <div class="modal fade" id="rechazo-{{ $solicitud->id_solicitud }}" tabindex="-1">
-                    <div class="modal-dialog">
-                        <form method="POST" action="{{ route('solicitudes.rechazar', $solicitud) }}">
-                            @csrf
-                            <div class="modal-content">
-                                <div class="modal-header">
-                                    <h5 class="modal-title">Rechazar solicitud</h5>
-                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                </div>
-                                <div class="modal-body">
-                                    <p class="mb-3">
-                                        {{ $solicitud->socio->nombre_completo }} pidió renovar
-                                        <strong>{{ $solicitud->prestamo->ejemplar->libro->titulo }}</strong>.
-                                    </p>
-                                    <label for="motivo-{{ $solicitud->id_solicitud }}" class="form-label">
-                                        Motivo del rechazo
-                                    </label>
-                                    <textarea class="form-control" rows="3" required minlength="5"
-                                              id="motivo-{{ $solicitud->id_solicitud }}"
-                                              name="motivo">{{ old('motivo') }}</textarea>
-                                    <div class="form-text">El socio lo va a ver en la aplicación.</div>
-                                </div>
-                                <div class="modal-footer">
-                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                                        Cancelar
-                                    </button>
-                                    <button type="submit" class="btn btn-danger">Rechazar solicitud</button>
-                                </div>
-                            </div>
-                        </form>
-                    </div>
+                        </thead>
+                        <tbody data-lista></tbody>
+                    </table>
                 </div>
-            @endforeach
-        @endif
-    @endif
+            </div>
+
+            <div data-paginacion></div>
+        </div>
+    </div>
+
+    <template id="fila-solicitud">
+        <tr>
+            <td>
+                <a data-href="{{ url('socios') }}/{id_socio}" data-campo="socio_nombre"></a>
+                <div class="small text-muted">DNI <span data-campo="prestamo.socio.dni"></span></div>
+            </td>
+            <td>
+                <span data-campo="prestamo.libro.titulo"></span>
+                <div class="small text-muted">Ejemplar <span data-campo="prestamo.ejemplar.codigo_ejemplar"></span></div>
+            </td>
+            <td>
+                <span data-campo="vencimiento"></span>
+                <span class="badge bg-danger ms-1 d-none" data-si="prestamo.vencido">Vencido</span>
+            </td>
+            <td data-campo="solicitada"></td>
+            <td class="text-end text-nowrap" data-columna="pendiente">
+                <button type="button" class="btn btn-sm btn-success" data-aprobar>
+                    <i class="bi bi-check-lg"></i> Aprobar
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-danger"
+                    data-bs-toggle="modal" data-bs-target="#modalRechazo" data-exito="Solicitud rechazada. El socio verá el motivo en la aplicación.">
+                    <i class="bi bi-x-lg"></i> Rechazar
+                </button>
+            </td>
+            <td data-columna="resueltas">
+                <span class="badge" data-estado-solicitud></span>
+                <div class="small text-muted d-none" data-si="motivo_resolucion" data-campo="motivo_resolucion"></div>
+            </td>
+            <td data-columna="resueltas">
+                <span data-campo="resuelta_por_texto"></span>
+                <div class="small text-muted" data-campo="resuelta"></div>
+            </td>
+        </tr>
+    </template>
+
+    {{-- El rechazo exige explicar el motivo: el socio lo va a ver en la aplicación. --}}
+    @include('partials.modal-motivo', [
+        'id' => 'modalRechazo',
+        'titulo' => 'Rechazar solicitud',
+        'pregunta' => 'Rechazar la solicitud de renovación de',
+        'boton' => 'Rechazar solicitud',
+        'metodo' => 'POST',
+        'api' => true,
+    ])
 @endsection

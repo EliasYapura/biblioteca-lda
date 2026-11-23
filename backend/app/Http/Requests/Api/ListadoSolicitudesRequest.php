@@ -16,8 +16,11 @@ class ListadoSolicitudesRequest extends ListadoRequest
 
     public const RECHAZADA = 'rechazada';
 
+    /** Aprobadas y rechazadas: la pestaña de la bandeja del personal. */
+    public const RESUELTAS = 'resueltas';
+
     protected function estados(): array
     {
-        return [self::TODAS, self::PENDIENTE, self::APROBADA, self::RECHAZADA];
+        return [self::TODAS, self::PENDIENTE, self::APROBADA, self::RECHAZADA, self::RESUELTAS];
     }
 }

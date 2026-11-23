@@ -83,14 +83,17 @@ async function refrescar() {
  * Aviso del menú con las solicitudes de renovación esperando resolución.
  */
 async function contarSolicitudesPendientes() {
-    const contador = document.querySelector('[data-contador="solicitudes"]');
-    if (!contador || !tienePermiso('solicitudes.resolver')) {
+    // El del menú y, en la bandeja de solicitudes, el de la pestaña de pendientes.
+    const contadores = document.querySelectorAll('[data-contador="solicitudes"]');
+    if (contadores.length === 0 || !tienePermiso('solicitudes.resolver')) {
         return;
     }
 
     const { meta } = await api.obtener('/solicitudes-renovacion', { estado: 'pendiente', por_pagina: 1 });
-    contador.textContent = meta.total;
-    contador.classList.toggle('d-none', meta.total === 0);
+    contadores.forEach((contador) => {
+        contador.textContent = meta.total;
+        contador.classList.toggle('d-none', meta.total === 0);
+    });
 }
 
 function mostrarAvisoPendiente() {
