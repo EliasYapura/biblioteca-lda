@@ -30,7 +30,7 @@ class RegistroRequest extends VerificarRegistroRequest
             ...parent::messages(),
             'nombre_usuario.required' => 'El nombre de usuario es obligatorio.',
             'nombre_usuario.min' => 'El nombre de usuario debe tener al menos 4 caracteres.',
-            'nombre_usuario.max' =>'El nombre de usuario no puede superar los 50 caracteres.',
+            'nombre_usuario.max' => 'El nombre de usuario no puede superar los 50 caracteres.',
             'nombre_usuario.regex' => 'El nombre de usuario solo puede contener minúsculas, números, puntos, guiones y guiones bajos.',
             'nombre_usuario.unique' => 'Ese nombre de usuario ya está en uso.',
             'password.required' => 'La contraseña es obligatoria.',

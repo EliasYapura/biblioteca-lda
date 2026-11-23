@@ -11,7 +11,8 @@ Los endpoints de la columna **API** fueron la propuesta inicial. Los recursos, c
 permisos definitivos están en [`api-contrato.md`](api-contrato.md), que también resuelve las
 cuestiones de la sección 5; donde difieren (por ejemplo, los informes pasan a ser filtros de
 `/prestamos` y `/reservas`, y la baja de usuarios es un `DELETE`), vale el contrato. La columna
-**Estado** sirve también de tabla de seguimiento.
+**Estado** muestra la situación al empezar la etapa; la migración de cada operación y su estado
+final están en [`seguimiento-etapa-3.md`](seguimiento-etapa-3.md).
 
 ## 1. Situación de partida
 

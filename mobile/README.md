@@ -1,8 +1,13 @@
-# Biblioteca — Aplicación móvil (Etapa 2)
+# Biblioteca — Aplicación móvil
 
 Aplicación Flutter para el socio de la biblioteca: catálogo, reservas, préstamos y estado
 de la cuenta. El catálogo se puede consultar sin cuenta. Los requerimientos, la arquitectura y los casos de uso están en
 [`docs/etapa-2-requerimientos.md`](../docs/etapa-2-requerimientos.md).
+
+Se desarrolló en la etapa 2. Desde la etapa 3 usa la misma API, el mismo ingreso por token y
+los mismos permisos que la administración web: el contrato está en
+[`docs/api-contrato.md`](../docs/api-contrato.md) y la documentación OpenAPI en
+[`docs/openapi.yaml`](../docs/openapi.yaml).
 
 ## Requisitos
 
@@ -73,7 +78,7 @@ del día en que se ejecuta, para que el escenario siempre tenga sentido.
 flutter test
 ```
 
-Son 224 pruebas, repartidas en dieciséis archivos:
+Son 225 pruebas, repartidas en dieciséis archivos:
 
 | Archivo | Qué cubre |
 |---|---|
@@ -212,6 +217,21 @@ Con la API, la sesión es un token de Sanctum por dispositivo:
 - No hay reintentos automáticos (`sinReintentosAutomaticos` en `lib/datos/proveedores.dart`).
   Riverpod, por defecto, repite hasta diez veces una consulta fallida y la muestra como
   "cargando" mientras tanto: sin red, el socio esperaría cerca de un minuto para enterarse.
+
+### Adaptación a la etapa 3
+
+La API pasó a atender también a la administración web, con los mismos endpoints. Lo que cambió
+para la aplicación:
+
+- El ingreso (`POST /sesiones`) indica `cliente: app`, que define la vigencia del token (7
+  días) y que volver a ingresar reemplace el token anterior del mismo teléfono.
+- El servidor ya no rechaza al personal en el ingreso: lo hace la aplicación, que cierra en el
+  acto la sesión de una cuenta sin el permiso `cuenta.propia` y explica que es para socios.
+- Los listados usan `estado=devueltos` y `estado=finalizadas` en lugar de `historial`.
+- Los errores nuevos del contrato (`cuenta_inhabilitada`, `prohibido`) se muestran con su
+  mensaje, igual que el resto.
+
+`test_integracion/api_real_test.dart` verifica estos puntos contra el servidor real.
 
 ### Dirección del servidor
 

@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ConfiguracionController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DocumentacionApiController;
 use App\Http\Controllers\EjemplarController;
 use App\Http\Controllers\InformeController;
 use App\Http\Controllers\LibroController;
@@ -34,6 +35,11 @@ use Illuminate\Support\Facades\Route;
 Route::get('/login', [AuthController::class, 'create'])->name('login');
 
 Route::get('/', DashboardController::class)->name('dashboard');
+
+// Documentación de la API (OpenAPI en docs/openapi.yaml), navegable y para probarla.
+Route::get('/documentacion-api', [DocumentacionApiController::class, 'show'])->name('documentacion-api');
+Route::get('/documentacion-api/openapi.yaml', [DocumentacionApiController::class, 'especificacion'])
+    ->name('documentacion-api.especificacion');
 
 // ====================================
 // ADMINISTRADOR Y OPERADOR

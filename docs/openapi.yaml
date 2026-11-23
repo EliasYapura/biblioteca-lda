@@ -1,0 +1,2277 @@
+openapi: 3.1.0
+
+info:
+  title: Biblioteca UNPA-UACO — API v1
+  version: 1.0.0
+  summary: API RESTful que consumen la aplicación Flutter y la interfaz web de la biblioteca.
+  description: |
+    API JSON del backend Laravel. La consumen la **aplicación Flutter** del socio y la
+    **interfaz web** (administración del personal y portal del socio), con el mismo mecanismo de
+    autenticación y la misma autorización por roles. El contrato explicado en prosa, con las
+    decisiones de diseño, está en `docs/api-contrato.md`.
+
+    ## Autenticación
+
+    `POST /sesiones` valida las credenciales y entrega un **token Bearer de Laravel Sanctum**,
+    propio de ese acceso. Los endpoints protegidos lo reciben en el encabezado
+    `Authorization: Bearer {token}`. Para probarlos desde esta página: ingresar con
+    `POST /sesiones`, copiar `data.token` y pegarlo en **Authorize**.
+
+    | Cliente (`cliente`) | Vigencia | Volver a ingresar |
+    |---|---|---|
+    | `app` | 7 días | Reemplaza el token anterior de ese mismo dispositivo |
+    | `web` | 8 horas | Crea un token nuevo; los de otras pestañas siguen valiendo |
+
+    Un token vencido o revocado recibe `401 no_autenticado`. Se revoca al cerrar la sesión (sólo
+    el de ese acceso), al cambiar la contraseña, al dar de baja el usuario y al cambiarle el rol
+    o el socio vinculado. El servidor sólo guarda el hash del token.
+
+    ## Permisos
+
+    Cada rol tiene un conjunto fijo de permisos (`App\Support\Permiso`). El permiso que exige
+    cada operación figura en su descripción y en la extensión `x-permiso`. En cada pedido se
+    vuelve a leer el usuario de la base: un cambio de rol se aplica en el pedido siguiente,
+    aunque el token siga vigente.
+
+    | Permiso | Administrador | Operador | Socio |
+    |---|:-:|:-:|:-:|
+    | `circulacion.consultar` | ✓ | ✓ | ✓ |
+    | `cuenta.propia` | | | ✓ |
+    | `panel.consultar` | ✓ | ✓ | |
+    | `socios.gestionar` | ✓ | ✓ | |
+    | `libros.gestionar` | ✓ | ✓ | |
+    | `prestamos.gestionar` | ✓ | ✓ | |
+    | `reservas.gestionar` | ✓ | ✓ | |
+    | `solicitudes.resolver` | ✓ | ✓ | |
+    | `usuarios.gestionar` | ✓ | | |
+    | `configuracion.gestionar` | ✓ | | |
+
+    `cuenta.propia` exige además que la ficha del socio esté activa. Préstamos, reservas y
+    solicitudes son recursos compartidos: el personal accede a todos; el socio, sólo a los suyos,
+    y uno ajeno le responde `404`, como si no existiera.
+
+    ## Respuestas
+
+    Un recurso viaja dentro de `data`. Un listado paginado agrega `links` y `meta`; se pagina
+    con `page` (desde 1) y `por_pagina` (de 1 a 50, por defecto 20). `204` no tiene cuerpo.
+    Ninguna consulta `GET` modifica datos de negocio, y ninguna ruta de la API devuelve una
+    vista ni redirige a la página de ingreso.
+
+    ## Errores
+
+    Todos los errores tienen la forma `{ mensaje, codigo, errores?, motivos? }`. `codigo` es
+    estable y es lo que evalúan los clientes; `mensaje` está en español y se puede mostrar.
+
+    | HTTP | `codigo` | Cuándo |
+    |---|---|---|
+    | 401 | `credenciales_invalidas` | Ingreso con usuario o contraseña incorrectos, o cuenta inactiva |
+    | 401 | `no_autenticado` | Sin token, o con un token vencido o revocado |
+    | 403 | `cuenta_inhabilitada` | Al ingresar: socio sin ficha o con la ficha dada de baja |
+    | 403 | `prohibido` | El rol no tiene el permiso que pide la operación |
+    | 404 | `no_encontrado` | No existe, está dado de baja o es de otro socio |
+    | 405 | `metodo_no_permitido` | Método HTTP equivocado |
+    | 409 | `regla_negocio` | La operación viola una regla de negocio; detalle en `motivos` |
+    | 422 | `validacion` | Datos con formato inválido; detalle por campo en `errores` |
+    | 429 | `demasiados_intentos` | Se superó un límite de intentos; ver `Retry-After` |
+    | 500 | `error_servidor` | Error inesperado, sin traza ni mensaje interno |
+
+    ## Límites de intentos
+
+    `POST /sesiones`: 5 por minuto por usuario e IP. `POST /registro/verificacion` y
+    `POST /registro`: 5 por minuto en conjunto, por IP. Catálogo público: 120 por minuto por IP.
+  contact:
+    name: Laboratorio de Desarrollo de Aplicaciones — UNPA-UACO
+
+servers:
+  - url: /api/v1
+    description: El mismo servidor que sirve esta documentación
+  - url: http://127.0.0.1:8000/api/v1
+    description: Servidor local de desarrollo (php artisan serve)
+
+security:
+  - token: []
+
+tags:
+  - name: Acceso y cuenta
+    description: Registro del socio, ingreso, sesión y cuenta propia.
+  - name: Panel
+    description: Indicadores del personal.
+  - name: Catálogo
+    description: Catálogo público, sin cuenta. Nunca informa la circulación.
+  - name: Circulación
+    description: Ejemplares disponibles y próxima devolución. Requiere una cuenta.
+  - name: Libros y ejemplares
+    description: Gestión del catálogo por el personal.
+  - name: Socios
+    description: Fichas de socios, imágenes del DNI, bajas y sanciones.
+  - name: Préstamos
+    description: Préstamos del mostrador y de la cuenta del socio, y pedidos de renovación.
+  - name: Solicitudes de renovación
+    description: Pedidos de renovación del socio, que resuelve el personal.
+  - name: Reservas
+    description: Reservas del mostrador y de la cuenta del socio.
+  - name: Usuarios
+    description: Cuentas de acceso al sistema.
+  - name: Configuración
+    description: Plazos configurables.
+
+paths:
+  # ====================================================================================
+  # Acceso y cuenta
+  # ====================================================================================
+  /registro/verificacion:
+    post:
+      tags: [Acceso y cuenta]
+      operationId: verificarRegistro
+      summary: Verifica DNI y correo antes de registrarse
+      description: |
+        **Permiso:** público.
+
+        Primer paso del registro desde la aplicación; no guarda nada. La respuesta de rechazo
+        es la misma si el DNI no es de un socio, si el correo no coincide, si el socio está dado
+        de baja o si ya tiene cuenta.
+      x-permiso: publico
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerificacionRegistro' }
+      responses:
+        '200':
+          description: El socio puede crear su cuenta.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [habilitado]
+                    properties:
+                      habilitado: { type: boolean, const: true }
+        '409': { $ref: '#/components/responses/ReglaNegocio' }
+        '422': { $ref: '#/components/responses/Validacion' }
+        '429': { $ref: '#/components/responses/DemasiadosIntentos' }
+
+  /registro:
+    post:
+      tags: [Acceso y cuenta]
+      operationId: registrar
+      summary: Crea la cuenta del socio
+      description: |
+        **Permiso:** público.
+
+        Crea la cuenta de acceso del socio verificado. No crea socios ni abre sesión. La
+        verificación se repite dentro de una transacción que bloquea la ficha.
+      x-permiso: publico
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/VerificacionRegistro'
+                - type: object
+                  required: [nombre_usuario, password, password_confirmation]
+                  properties:
+                    nombre_usuario: { type: string, minLength: 4, maxLength: 50, pattern: '^[a-z0-9._-]+$', description: Único }
+                    password: { type: string, format: password, minLength: 6 }
+                    password_confirmation: { type: string, format: password }
+      responses:
+        '201':
+          description: Cuenta creada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespuestaUsuario' }
+        '409': { $ref: '#/components/responses/ReglaNegocio' }
+        '422': { $ref: '#/components/responses/Validacion' }
+        '429': { $ref: '#/components/responses/DemasiadosIntentos' }
+
+  /sesiones:
+    post:
+      tags: [Acceso y cuenta]
+      operationId: ingresar
+      summary: Ingresa y obtiene un token
+      description: |
+        **Permiso:** público.
+
+        Acepta los tres roles. El token se entrega **una sola vez**. La aplicación Flutter es
+        para socios: si el usuario no tiene `cuenta.propia`, la aplicación cierra en el acto la
+        sesión recién abierta.
+
+        `401 credenciales_invalidas` tiene el mismo mensaje y la misma demora si el usuario no
+        existe, si la contraseña es incorrecta o si la cuenta está inactiva. `403
+        cuenta_inhabilitada` se informa sólo con la contraseña correcta.
+      x-permiso: publico
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre_usuario, password, cliente, dispositivo]
+              properties:
+                nombre_usuario: { type: string, maxLength: 50 }
+                password: { type: string, format: password }
+                cliente:
+                  type: string
+                  enum: [app, web]
+                  description: Define la vigencia del token y si reemplaza al anterior.
+                dispositivo:
+                  type: string
+                  maxLength: 100
+                  description: Nombre del teléfono o del navegador; identifica el token en la base.
+            example:
+              nombre_usuario: valeria.acosta
+              password: '********'
+              cliente: web
+              dispositivo: Documentación de la API
+      responses:
+        '201':
+          description: Sesión abierta.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    allOf:
+                      - type: object
+                        required: [token, tipo]
+                        properties:
+                          token: { type: string, description: 'Token Bearer, por ejemplo "7|Xb3…"' }
+                          tipo: { type: string, const: Bearer }
+                      - $ref: '#/components/schemas/Sesion'
+        '401':
+          description: '`credenciales_invalidas`: usuario o contraseña incorrectos, o cuenta inactiva.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { mensaje: 'Usuario o contraseña incorrectos, o usuario inactivo.', codigo: credenciales_invalidas }
+        '403':
+          description: '`cuenta_inhabilitada`: socio sin ficha o con la ficha dada de baja.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/Validacion' }
+        '429': { $ref: '#/components/responses/DemasiadosIntentos' }
+
+  /sesiones/actual:
+    get:
+      tags: [Acceso y cuenta]
+      operationId: sesionActual
+      summary: Usuario de la sesión y sus permisos
+      description: |
+        **Permiso:** cualquier usuario autenticado.
+
+        Los permisos se calculan en el servidor en ese momento, con el rol actual. Los clientes
+        lo piden al abrirse con un token guardado, y la web, en cada página, para armar el menú.
+      x-permiso: autenticado
+      responses:
+        '200':
+          description: La sesión.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Sesion' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+    delete:
+      tags: [Acceso y cuenta]
+      operationId: cerrarSesion
+      summary: Cierra la sesión de este acceso
+      description: |
+        **Permiso:** cualquier usuario autenticado.
+
+        Revoca sólo el token con el que se hizo el pedido: las sesiones de otros dispositivos y
+        pestañas siguen abiertas.
+      x-permiso: autenticado
+      responses:
+        '204': { $ref: '#/components/responses/SinContenido' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+
+  /cuenta:
+    get:
+      tags: [Acceso y cuenta]
+      operationId: verCuenta
+      summary: Ficha del socio y estado de su cuenta
+      description: '**Permiso:** `cuenta.propia`.'
+      x-permiso: cuenta.propia
+      responses:
+        '200':
+          description: La cuenta del socio.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [usuario, socio]
+                    properties:
+                      usuario: { $ref: '#/components/schemas/Usuario' }
+                      socio: { $ref: '#/components/schemas/Socio' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+
+  /cuenta/password:
+    put:
+      tags: [Acceso y cuenta]
+      operationId: cambiarMiPassword
+      summary: Cambia la propia contraseña
+      description: |
+        **Permiso:** `cuenta.propia`.
+
+        Revoca los demás tokens del usuario y conserva el del acceso que hizo el cambio. Si la
+        contraseña actual no coincide, responde `422` con el error en `errores.password_actual`.
+      x-permiso: cuenta.propia
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password_actual, password, password_confirmation]
+              properties:
+                password_actual: { type: string, format: password }
+                password: { type: string, format: password, minLength: 6, description: Distinta de la actual }
+                password_confirmation: { type: string, format: password }
+      responses:
+        '204': { $ref: '#/components/responses/SinContenido' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '422': { $ref: '#/components/responses/Validacion' }
+
+  /cuenta/dni/{lado}:
+    get:
+      tags: [Acceso y cuenta]
+      operationId: verMiDni
+      summary: Imagen del propio DNI
+      description: |
+        **Permiso:** `cuenta.propia`.
+
+        Una etiqueta `<img>` no puede enviar el encabezado `Authorization`: el navegador la pide
+        con `fetch` y el token, y la muestra como blob.
+      x-permiso: cuenta.propia
+      parameters:
+        - $ref: '#/components/parameters/LadoDni'
+      responses:
+        '200': { $ref: '#/components/responses/ImagenDni' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+
+  # ====================================================================================
+  # Panel
+  # ====================================================================================
+  /panel:
+    get:
+      tags: [Panel]
+      operationId: verPanel
+      summary: Indicadores del personal
+      description: '**Permiso:** `panel.consultar`. `vencen_hoy` trae hasta 5 préstamos.'
+      x-permiso: panel.consultar
+      responses:
+        '200':
+          description: Los indicadores.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [socios_activos, libros_activos, prestamos_activos, prestamos_vencidos, solicitudes_pendientes, vencen_hoy]
+                    properties:
+                      socios_activos: { type: integer }
+                      libros_activos: { type: integer }
+                      prestamos_activos: { type: integer }
+                      prestamos_vencidos: { type: integer }
+                      solicitudes_pendientes: { type: integer }
+                      vencen_hoy:
+                        type: array
+                        maxItems: 5
+                        items: { $ref: '#/components/schemas/Prestamo' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+
+  # ====================================================================================
+  # Catálogo público
+  # ====================================================================================
+  /catalogo/libros:
+    get:
+      tags: [Catálogo]
+      operationId: buscarEnCatalogo
+      summary: Catálogo con búsqueda, filtros, orden y paginado
+      description: '**Permiso:** público. Sólo libros activos.'
+      x-permiso: publico
+      security: []
+      parameters:
+        - { name: q, in: query, description: 'Busca en título, autor e ISBN', schema: { type: string, maxLength: 100 } }
+        - { name: disciplina, in: query, description: 'Valor exacto', schema: { type: string, maxLength: 100 } }
+        - { name: editorial, in: query, description: 'Valor exacto', schema: { type: string, maxLength: 100 } }
+        - { name: disponibles, in: query, description: 'Sólo con algún ejemplar disponible', schema: { type: integer, enum: [0, 1] } }
+        - { name: novedades, in: query, description: 'Sólo los dados de alta dentro del plazo de novedad', schema: { type: integer, enum: [0, 1] } }
+        - { name: destacados, in: query, description: 'Sólo los destacados', schema: { type: integer, enum: [0, 1] } }
+        - name: orden
+          in: query
+          description: Un valor desconocido es un `422`.
+          schema: { type: string, enum: [titulo, -titulo, fecha_alta, -fecha_alta], default: titulo }
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/PorPagina'
+      responses:
+        '200':
+          description: Una página del catálogo, con el plazo de novedad vigente.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Paginado'
+                  - type: object
+                    required: [data, criterios]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/LibroPublico' } }
+                      criterios: { $ref: '#/components/schemas/Criterios' }
+        '422': { $ref: '#/components/responses/Validacion' }
+        '429': { $ref: '#/components/responses/DemasiadosIntentos' }
+
+  /catalogo/libros/{libro}:
+    get:
+      tags: [Catálogo]
+      operationId: verLibroPublico
+      summary: Detalle público de un libro
+      description: '**Permiso:** público. `404` si no existe o está dado de baja.'
+      x-permiso: publico
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Libro'
+      responses:
+        '200':
+          description: El libro.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/LibroPublicoDetalle' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '429': { $ref: '#/components/responses/DemasiadosIntentos' }
+
+  /catalogo/libros/{libro}/portada:
+    get:
+      tags: [Catálogo]
+      operationId: verPortada
+      summary: Imagen de la portada
+      description: |
+        **Permiso:** público.
+
+        Se sirve con `Cache-Control: public, max-age=86400`. `portada_url` lleva un parámetro `v`
+        que cambia con cada portada nueva.
+      x-permiso: publico
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Libro'
+        - { name: v, in: query, description: 'Versión de la portada; sólo invalida la caché', schema: { type: string } }
+      responses:
+        '200':
+          description: La portada.
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '429': { $ref: '#/components/responses/DemasiadosIntentos' }
+
+  /catalogo/disciplinas:
+    get:
+      tags: [Catálogo]
+      operationId: listarDisciplinas
+      summary: Disciplinas de los libros activos
+      description: '**Permiso:** público. En orden alfabético.'
+      x-permiso: publico
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/ListaDeTextos' }
+        '429': { $ref: '#/components/responses/DemasiadosIntentos' }
+
+  /catalogo/editoriales:
+    get:
+      tags: [Catálogo]
+      operationId: listarEditoriales
+      summary: Editoriales de los libros activos
+      description: '**Permiso:** público. En orden alfabético.'
+      x-permiso: publico
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/ListaDeTextos' }
+        '429': { $ref: '#/components/responses/DemasiadosIntentos' }
+
+  # ====================================================================================
+  # Circulación
+  # ====================================================================================
+  /catalogo/libros/{libro}/circulacion:
+    get:
+      tags: [Circulación]
+      operationId: verCirculacion
+      summary: Ejemplares disponibles y próxima devolución de un libro
+      description: |
+        **Permiso:** `circulacion.consultar`.
+
+        `ejemplares` lista sólo los disponibles. `proxima_devolucion` es el vencimiento más
+        próximo entre los préstamos activos, sólo si no hay disponibles, y nunca es una fecha
+        pasada.
+      x-permiso: circulacion.consultar
+      parameters:
+        - $ref: '#/components/parameters/Libro'
+      responses:
+        '200':
+          description: La circulación del libro.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/CirculacionDetalle' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+
+  /catalogo/circulacion:
+    get:
+      tags: [Circulación]
+      operationId: verCirculacionDeVarios
+      summary: Circulación de varios libros a la vez
+      description: |
+        **Permiso:** `circulacion.consultar`.
+
+        La misma información sin el detalle de ejemplares, hasta 50 libros por pedido. Los
+        libros inexistentes o dados de baja no figuran en la respuesta.
+      x-permiso: circulacion.consultar
+      parameters:
+        - name: libros
+          in: query
+          required: true
+          description: Identificadores separados por comas, hasta 50.
+          schema: { type: string, pattern: '^\d+(,\d+)*$' }
+          example: '1,2,3'
+      responses:
+        '200':
+          description: La circulación de cada libro, por su identificador.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: { $ref: '#/components/schemas/Circulacion' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '422': { $ref: '#/components/responses/Validacion' }
+
+  # ====================================================================================
+  # Libros y ejemplares
+  # ====================================================================================
+  /libros:
+    get:
+      tags: [Libros y ejemplares]
+      operationId: listarLibros
+      summary: Libros activos, con búsqueda
+      description: '**Permiso:** `libros.gestionar`.'
+      x-permiso: libros.gestionar
+      parameters:
+        - $ref: '#/components/parameters/Buscar'
+        - name: disponibles
+          in: query
+          description: Sólo los libros con algún ejemplar disponible (la búsqueda de los formularios de préstamo y reserva).
+          schema: { type: integer, enum: [0, 1] }
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/PorPagina'
+      responses:
+        '200':
+          description: Una página de libros.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Paginado'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Libro' } }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '422': { $ref: '#/components/responses/Validacion' }
+    post:
+      tags: [Libros y ejemplares]
+      operationId: registrarLibro
+      summary: Registra un libro con sus ejemplares
+      description: |
+        **Permiso:** `libros.gestionar`.
+
+        El ISBN no es único en el alta, igual que en el sistema original: si ya existe, no se
+        crea otro libro sino que se suman `cantidad_ejemplares` ejemplares al existente, sin
+        cambiar sus datos ni su portada, y responde `200` con `meta.isbn_existente: true`.
+      x-permiso: libros.gestionar
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/DatosLibro'
+                - type: object
+                  required: [titulo, isbn, autor, edicion, editorial, disciplina, cantidad_ejemplares]
+                  properties:
+                    cantidad_ejemplares: { type: integer, minimum: 1, maximum: 999, description: Crea los ejemplares con su código }
+                    portada: { $ref: '#/components/schemas/ArchivoPortada' }
+      responses:
+        '200':
+          description: El ISBN ya existía; se agregaron ejemplares al libro existente.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespuestaAltaLibro' }
+        '201':
+          description: Libro creado.
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespuestaAltaLibro' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '422': { $ref: '#/components/responses/Validacion' }
+
+  /libros/{libro}:
+    get:
+      tags: [Libros y ejemplares]
+      operationId: verLibro
+      summary: Un libro
+      description: '**Permiso:** `libros.gestionar`. `criterios.novedad_dias` explica por qué el libro es novedad o no.'
+      x-permiso: libros.gestionar
+      parameters:
+        - $ref: '#/components/parameters/Libro'
+      responses:
+        '200':
+          description: El libro.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, criterios]
+                properties:
+                  data: { $ref: '#/components/schemas/Libro' }
+                  criterios: { $ref: '#/components/schemas/Criterios' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+    patch:
+      tags: [Libros y ejemplares]
+      operationId: modificarLibro
+      summary: Modifica los datos de un libro
+      description: |
+        **Permiso:** `libros.gestionar`.
+
+        Todos los campos son opcionales: sólo cambian los que llegan. El ISBN no puede coincidir
+        con el de otro libro. La portada se cambia aparte (`POST /libros/{libro}/portada`).
+      x-permiso: libros.gestionar
+      parameters:
+        - $ref: '#/components/parameters/Libro'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DatosLibro' }
+      responses:
+        '200': { $ref: '#/components/responses/UnLibro' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '422': { $ref: '#/components/responses/Validacion' }
+    delete:
+      tags: [Libros y ejemplares]
+      operationId: darDeBajaLibro
+      summary: Baja lógica de un libro
+      description: |
+        **Permiso:** `libros.gestionar`.
+
+        El registro se conserva y la baja queda en la auditoría con fecha, usuario y motivo.
+        `409` si tiene ejemplares prestados o reservados, o si ya estaba dado de baja.
+      x-permiso: libros.gestionar
+      parameters:
+        - $ref: '#/components/parameters/Libro'
+      requestBody: { $ref: '#/components/requestBodies/MotivoBaja' }
+      responses:
+        '204': { $ref: '#/components/responses/SinContenido' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/ReglaNegocio' }
+        '422': { $ref: '#/components/responses/Validacion' }
+
+  /libros/{libro}/portada:
+    post:
+      tags: [Libros y ejemplares]
+      operationId: subirPortada
+      summary: Sube o reemplaza la portada
+      description: |
+        **Permiso:** `libros.gestionar`.
+
+        Las imágenes tienen un recurso propio porque PHP no interpreta `multipart/form-data`
+        en `PATCH` ni en `PUT`.
+      x-permiso: libros.gestionar
+      parameters:
+        - $ref: '#/components/parameters/Libro'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [portada]
+              properties:
+                portada: { $ref: '#/components/schemas/ArchivoPortada' }
+      responses:
+        '200': { $ref: '#/components/responses/UnLibro' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '422': { $ref: '#/components/responses/Validacion' }
+    delete:
+      tags: [Libros y ejemplares]
+      operationId: quitarPortada
+      summary: Quita la portada
+      description: '**Permiso:** `libros.gestionar`.'
+      x-permiso: libros.gestionar
+      parameters:
+        - $ref: '#/components/parameters/Libro'
+      responses:
+        '204': { $ref: '#/components/responses/SinContenido' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+
+  /libros/{libro}/ejemplares:
+    get:
+      tags: [Libros y ejemplares]
+      operationId: listarEjemplares
+      summary: Ejemplares activos de un libro
+      description: '**Permiso:** `libros.gestionar`. Sin paginar.'
+      x-permiso: libros.gestionar
+      parameters:
+        - $ref: '#/components/parameters/Libro'
+        - name: estado
+          in: query
+          schema: { type: string, enum: [disponible, prestado, reservado, en_sala] }
+      responses:
+        '200':
+          description: Los ejemplares.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Ejemplar' } }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '422': { $ref: '#/components/responses/Validacion' }
+    post:
+      tags: [Libros y ejemplares]
+      operationId: agregarEjemplar
+      summary: Agrega un ejemplar
+      description: '**Permiso:** `libros.gestionar`. Actualiza `total_ejemplares` del libro.'
+      x-permiso: libros.gestionar
+      parameters:
+        - $ref: '#/components/parameters/Libro'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [codigo_ejemplar, observacion]
+              properties:
+                codigo_ejemplar: { type: string, maxLength: 50, description: Único }
+                observacion: { type: string, maxLength: 1000 }
+      responses:
+        '201': { $ref: '#/components/responses/UnEjemplar' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '422': { $ref: '#/components/responses/Validacion' }
+
+  /ejemplares/{ejemplar}:
+    patch:
+      tags: [Libros y ejemplares]
+      operationId: modificarEjemplar
+      summary: Modifica la observación de un ejemplar
+      description: '**Permiso:** `libros.gestionar`.'
+      x-permiso: libros.gestionar
+      parameters:
+        - $ref: '#/components/parameters/Ejemplar'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [observacion]
+              properties:
+                observacion: { type: string, maxLength: 1000 }
+      responses:
+        '200': { $ref: '#/components/responses/UnEjemplar' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '422': { $ref: '#/components/responses/Validacion' }
+    delete:
+      tags: [Libros y ejemplares]
+      operationId: darDeBajaEjemplar
+      summary: Baja lógica de un ejemplar
+      description: |
+        **Permiso:** `libros.gestionar`.
+
+        `409` si está prestado o reservado, o si ya estaba dado de baja. Actualiza
+        `total_ejemplares` del libro.
+      x-permiso: libros.gestionar
+      parameters:
+        - $ref: '#/components/parameters/Ejemplar'
+      requestBody: { $ref: '#/components/requestBodies/MotivoBaja' }
+      responses:
+        '204': { $ref: '#/components/responses/SinContenido' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/ReglaNegocio' }
+        '422': { $ref: '#/components/responses/Validacion' }
+
+  # ====================================================================================
+  # Socios
+  # ====================================================================================
+  /socios:
+    get:
+      tags: [Socios]
+      operationId: listarSocios
+      summary: Socios activos, con búsqueda
+      description: |
+        **Permiso:** `socios.gestionar`.
+
+        Con `buscar` y un `por_pagina` chico es también la búsqueda de los formularios de
+        préstamo y reserva: por eso cada socio trae `prestamos_activos`. El listado no incluye
+        `estado_cuenta.resumen`.
+      x-permiso: socios.gestionar
+      parameters:
+        - { name: buscar, in: query, description: 'Apellido, nombres o DNI', schema: { type: string } }
+        - name: sin_usuario
+          in: query
+          description: Sólo los socios sin cuenta de acceso (los que se pueden vincular a un usuario).
+          schema: { type: integer, enum: [0, 1] }
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/PorPagina'
+      responses:
+        '200':
+          description: Una página de socios.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Paginado'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Socio' } }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '422': { $ref: '#/components/responses/Validacion' }
+    post:
+      tags: [Socios]
+      operationId: registrarSocio
+      summary: Registra un socio con las imágenes del DNI
+      description: '**Permiso:** `socios.gestionar`.'
+      x-permiso: socios.gestionar
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/DatosSocio'
+                - type: object
+                  required: [apellido, nombres, dni, domicilio, localidad, provincia, telefono, correo, tipo, carreras_o_materias, dni_frente, dni_dorso]
+                  properties:
+                    dni_frente: { $ref: '#/components/schemas/ArchivoDni' }
+                    dni_dorso: { $ref: '#/components/schemas/ArchivoDni' }
+      responses:
+        '201':
+          description: Socio registrado.
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespuestaSocio' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '422': { $ref: '#/components/responses/Validacion' }
+
+  /socios/{socio}:
+    get:
+      tags: [Socios]
+      operationId: verSocio
+      summary: Ficha de un socio
+      description: '**Permiso:** `socios.gestionar`. Incluye `historial_sanciones`.'
+      x-permiso: socios.gestionar
+      parameters:
+        - $ref: '#/components/parameters/Socio'
+      responses:
+        '200': { $ref: '#/components/responses/UnSocio' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+    patch:
+      tags: [Socios]
+      operationId: modificarSocio
+      summary: Modifica los datos de un socio
+      description: |
+        **Permiso:** `socios.gestionar`.
+
+        Todos los campos son opcionales. Las imágenes del DNI se cambian aparte
+        (`POST /socios/{socio}/dni`).
+      x-permiso: socios.gestionar
+      parameters:
+        - $ref: '#/components/parameters/Socio'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DatosSocio' }
+      responses:
+        '200': { $ref: '#/components/responses/UnSocio' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '422': { $ref: '#/components/responses/Validacion' }
+    delete:
+      tags: [Socios]
+      operationId: darDeBajaSocio
+      summary: Baja lógica de un socio
+      description: |
+        **Permiso:** `socios.gestionar`.
+
+        `409` si tiene préstamos activos o si ya estaba dado de baja.
+      x-permiso: socios.gestionar
+      parameters:
+        - $ref: '#/components/parameters/Socio'
+      requestBody: { $ref: '#/components/requestBodies/MotivoBaja' }
+      responses:
+        '204': { $ref: '#/components/responses/SinContenido' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/ReglaNegocio' }
+        '422': { $ref: '#/components/responses/Validacion' }
+
+  /socios/{socio}/dni:
+    post:
+      tags: [Socios]
+      operationId: reemplazarDni
+      summary: Reemplaza una o las dos imágenes del DNI
+      description: '**Permiso:** `socios.gestionar`. Hace falta al menos una de las dos.'
+      x-permiso: socios.gestionar
+      parameters:
+        - $ref: '#/components/parameters/Socio'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                dni_frente: { $ref: '#/components/schemas/ArchivoDni' }
+                dni_dorso: { $ref: '#/components/schemas/ArchivoDni' }
+      responses:
+        '200': { $ref: '#/components/responses/UnSocio' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '422': { $ref: '#/components/responses/Validacion' }
+
+  /socios/{socio}/dni/{lado}:
+    get:
+      tags: [Socios]
+      operationId: verDni
+      summary: Imagen del DNI de un socio
+      description: '**Permiso:** `socios.gestionar`. `404` si no está cargada.'
+      x-permiso: socios.gestionar
+      parameters:
+        - $ref: '#/components/parameters/Socio'
+        - $ref: '#/components/parameters/LadoDni'
+      responses:
+        '200': { $ref: '#/components/responses/ImagenDni' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+
+  /socios/{socio}/sancion:
+    delete:
+      tags: [Socios]
+      operationId: levantarSancion
+      summary: Levanta la sanción del socio
+      description: |
+        **Permiso:** `socios.gestionar`.
+
+        Lo registra en la auditoría de sanciones. `409` si el socio no está sancionado.
+      x-permiso: socios.gestionar
+      parameters:
+        - $ref: '#/components/parameters/Socio'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motivo]
+              properties:
+                motivo: { type: string, minLength: 5, maxLength: 1000 }
+      responses:
+        '200': { $ref: '#/components/responses/UnSocio' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/ReglaNegocio' }
+        '422': { $ref: '#/components/responses/Validacion' }
+
+  # ====================================================================================
+  # Préstamos
+  # ====================================================================================
+  /prestamos:
+    get:
+      tags: [Préstamos]
+      operationId: listarPrestamos
+      summary: Préstamos, con filtros
+      description: |
+        **Permiso:** `prestamos.gestionar` (todos) o `cuenta.propia` (sólo los propios: para el
+        socio, `id_socio` y `socio` se ignoran).
+
+        Orden: activos y vencidos, del vencimiento más próximo al más lejano; devueltos, de la
+        devolución más reciente a la más antigua; `todos`, del retiro más reciente al más
+        antiguo. Los informes del personal son consultas a este endpoint.
+      x-permiso: [prestamos.gestionar, cuenta.propia]
+      parameters:
+        - name: estado
+          in: query
+          description: '`activos` incluye los vencidos.'
+          schema: { type: string, enum: [activos, vencidos, devueltos, todos], default: activos }
+        - { name: vence, in: query, description: 'Activos que vencen ese día', schema: { type: string, format: date } }
+        - { name: retiro_desde, in: query, schema: { type: string, format: date } }
+        - { name: retiro_hasta, in: query, description: 'Igual o posterior a `retiro_desde`', schema: { type: string, format: date } }
+        - { name: id_socio, in: query, description: 'Sólo personal', schema: { type: integer } }
+        - { name: socio, in: query, description: 'Sólo personal: apellido, nombres o DNI', schema: { type: string, maxLength: 100 } }
+        - { name: libro, in: query, description: 'Sólo personal: título, autor o ISBN', schema: { type: string, maxLength: 100 } }
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/PorPagina'
+      responses:
+        '200':
+          description: Una página de préstamos.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Paginado'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Prestamo' } }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '422': { $ref: '#/components/responses/Validacion' }
+    post:
+      tags: [Préstamos]
+      operationId: registrarPrestamo
+      summary: Registra un préstamo en el mostrador
+      description: |
+        **Permiso:** `prestamos.gestionar`.
+
+        El vencimiento lo calcula el servidor: 7 días hábiles hasta las 18:00. Se registra
+        dentro de una transacción que bloquea el ejemplar. `409` con los `motivos`: límite de 3
+        préstamos, préstamos vencidos, sanción, suspensión, ejemplar no disponible o que el
+        socio ya tiene.
+      x-permiso: prestamos.gestionar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id_socio, id_ejemplar, tipo]
+              properties:
+                id_socio: { type: integer }
+                id_ejemplar: { type: integer }
+                tipo: { type: string, enum: [normal, sala] }
+      responses:
+        '201':
+          description: Préstamo registrado.
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespuestaPrestamo' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '409': { $ref: '#/components/responses/ReglaNegocio' }
+        '422': { $ref: '#/components/responses/Validacion' }
+
+  /prestamos/{prestamo}:
+    get:
+      tags: [Préstamos]
+      operationId: verPrestamo
+      summary: Un préstamo
+      description: '**Permiso:** `prestamos.gestionar`, o el socio dueño (`404` si es de otro).'
+      x-permiso: [prestamos.gestionar, cuenta.propia]
+      parameters:
+        - $ref: '#/components/parameters/Prestamo'
+      responses:
+        '200': { $ref: '#/components/responses/UnPrestamo' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+
+  /prestamos/{prestamo}/devolucion:
+    post:
+      tags: [Préstamos]
+      operationId: devolverPrestamo
+      summary: Registra la devolución
+      description: |
+        **Permiso:** `prestamos.gestionar`.
+
+        Fuera de término registra la sanción y, al llegar al tope, la suspensión. `409` si ya
+        fue devuelto.
+      x-permiso: prestamos.gestionar
+      parameters:
+        - $ref: '#/components/parameters/Prestamo'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                observacion: { type: [string, 'null'], maxLength: 1000 }
+      responses:
+        '200':
+          description: Préstamo devuelto.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: '#/components/schemas/Prestamo' }
+                  meta:
+                    type: object
+                    required: [sancion_registrada]
+                    properties:
+                      sancion_registrada: { type: boolean, description: Se devolvió fuera de término }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/ReglaNegocio' }
+        '422': { $ref: '#/components/responses/Validacion' }
+
+  /prestamos/{prestamo}/renovacion:
+    post:
+      tags: [Préstamos]
+      operationId: renovarPrestamo
+      summary: Renueva en el mostrador
+      description: |
+        **Permiso:** `prestamos.gestionar`.
+
+        Sin solicitud previa. Una sola renovación por préstamo y antes del vencimiento; si no se
+        puede, `409` con el motivo.
+      x-permiso: prestamos.gestionar
+      parameters:
+        - $ref: '#/components/parameters/Prestamo'
+      responses:
+        '200': { $ref: '#/components/responses/UnPrestamo' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/ReglaNegocio' }
+
+  /prestamos/{prestamo}/solicitudes-renovacion:
+    post:
+      tags: [Préstamos]
+      operationId: solicitarRenovacion
+      summary: El socio pide la renovación
+      description: |
+        **Permiso:** `cuenta.propia`, y ser el dueño del préstamo (`404` si es de otro).
+
+        **No renueva**: deja una solicitud pendiente que resuelve el personal. `409` si ya hay
+        una pendiente, si el préstamo ya fue renovado o venció, si el socio está suspendido o
+        sancionado, si tiene otros préstamos vencidos o si la biblioteca ya rechazó una
+        solicitud de ese préstamo.
+      x-permiso: cuenta.propia
+      parameters:
+        - $ref: '#/components/parameters/Prestamo'
+      responses:
+        '201': { $ref: '#/components/responses/UnaSolicitud' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/ReglaNegocio' }
+
+  # ====================================================================================
+  # Solicitudes de renovación
+  # ====================================================================================
+  /solicitudes-renovacion:
+    get:
+      tags: [Solicitudes de renovación]
+      operationId: listarSolicitudes
+      summary: Solicitudes, con filtros
+      description: |
+        **Permiso:** `solicitudes.resolver` (todas) o `cuenta.propia` (sólo las propias).
+
+        Las pendientes, por orden de llegada; las resueltas, de la última resolución a la
+        primera; las demás, de la más reciente a la más antigua.
+      x-permiso: [solicitudes.resolver, cuenta.propia]
+      parameters:
+        - name: estado
+          in: query
+          description: '`resueltas` son las aprobadas y las rechazadas.'
+          schema: { type: string, enum: [pendiente, aprobada, rechazada, resueltas, todas], default: todas }
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/PorPagina'
+      responses:
+        '200':
+          description: Una página de solicitudes.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Paginado'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/SolicitudRenovacion' } }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '422': { $ref: '#/components/responses/Validacion' }
+
+  /solicitudes-renovacion/{solicitud}/aprobacion:
+    post:
+      tags: [Solicitudes de renovación]
+      operationId: aprobarSolicitud
+      summary: Aprueba la solicitud y renueva el préstamo
+      description: |
+        **Permiso:** `solicitudes.resolver`.
+
+        Vuelve a verificar las reglas, porque mientras tanto el socio pudo quedar sancionado, y
+        renueva con la misma operación que el mostrador. El plazo nuevo corre desde la
+        aprobación. `409` si ya no está pendiente o la renovación ya no se puede hacer.
+      x-permiso: solicitudes.resolver
+      parameters:
+        - $ref: '#/components/parameters/Solicitud'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                motivo: { type: [string, 'null'], minLength: 5, maxLength: 1000 }
+      responses:
+        '200': { $ref: '#/components/responses/UnaSolicitud' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/ReglaNegocio' }
+        '422': { $ref: '#/components/responses/Validacion' }
+
+  /solicitudes-renovacion/{solicitud}/rechazo:
+    post:
+      tags: [Solicitudes de renovación]
+      operationId: rechazarSolicitud
+      summary: Rechaza la solicitud con un motivo
+      description: '**Permiso:** `solicitudes.resolver`. `409` si ya no está pendiente.'
+      x-permiso: solicitudes.resolver
+      parameters:
+        - $ref: '#/components/parameters/Solicitud'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motivo]
+              properties:
+                motivo: { type: string, minLength: 5, maxLength: 1000 }
+      responses:
+        '200': { $ref: '#/components/responses/UnaSolicitud' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/ReglaNegocio' }
+        '422': { $ref: '#/components/responses/Validacion' }
+
+  # ====================================================================================
+  # Reservas
+  # ====================================================================================
+  /reservas:
+    get:
+      tags: [Reservas]
+      operationId: listarReservas
+      summary: Reservas, con filtros
+      description: |
+        **Permiso:** `reservas.gestionar` (todas) o `cuenta.propia` (sólo las propias: para el
+        socio, `id_socio` se ignora).
+
+        El informe de reservas del día es `estado=pendientes&retiro={hoy}`.
+      x-permiso: [reservas.gestionar, cuenta.propia]
+      parameters:
+        - name: estado
+          in: query
+          description: '`pendientes` incluye las vencidas; `finalizadas` son las ejecutadas y las canceladas.'
+          schema: { type: string, enum: [pendientes, vencidas, ejecutadas, canceladas, finalizadas, todas], default: pendientes }
+        - { name: retiro, in: query, description: 'Pendientes con ese día de retiro', schema: { type: string, format: date } }
+        - { name: id_socio, in: query, description: 'Sólo personal', schema: { type: integer } }
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/PorPagina'
+      responses:
+        '200':
+          description: Una página de reservas.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Paginado'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Reserva' } }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '422': { $ref: '#/components/responses/Validacion' }
+    post:
+      tags: [Reservas]
+      operationId: registrarReserva
+      summary: Registra una reserva
+      description: |
+        **Permiso:** `reservas.gestionar` o `cuenta.propia`. Los campos dependen de quién reserva:
+
+        | Campo | Socio | Personal |
+        |---|---|---|
+        | `id_ejemplar` | Obligatorio | Obligatorio |
+        | `fecha_inicio` | Obligatorio, desde mañana: el día en que retira | Obligatorio, desde hoy |
+        | `id_socio` | No se acepta: la reserva es siempre suya | Obligatorio |
+        | `fecha_fin` | No se acepta: la calcula el servidor | Obligatorio, posterior a `fecha_inicio` |
+
+        Dentro de una transacción que bloquea al socio y al ejemplar se verifica todo de nuevo:
+        ejemplar disponible, límite de 3 libros, un ejemplar por libro, sin préstamos vencidos,
+        sanciones ni suspensión. `409` con los `motivos`.
+      x-permiso: [reservas.gestionar, cuenta.propia]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id_ejemplar, fecha_inicio]
+              properties:
+                id_ejemplar: { type: integer }
+                fecha_inicio: { type: string, format: date }
+                id_socio: { type: integer, description: Sólo personal }
+                fecha_fin: { type: string, format: date, description: Sólo personal }
+            examples:
+              socio:
+                summary: Desde la cuenta del socio
+                value: { id_ejemplar: 14, fecha_inicio: '2026-11-25' }
+              personal:
+                summary: Desde el mostrador
+                value: { id_socio: 5, id_ejemplar: 14, fecha_inicio: '2026-11-24', fecha_fin: '2026-12-03' }
+      responses:
+        '201':
+          description: Reserva registrada.
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespuestaReserva' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '409': { $ref: '#/components/responses/ReglaNegocio' }
+        '422': { $ref: '#/components/responses/Validacion' }
+
+  /reservas/{reserva}:
+    get:
+      tags: [Reservas]
+      operationId: verReserva
+      summary: Una reserva
+      description: |
+        **Permiso:** `reservas.gestionar`, o el socio dueño (`404` si es de otro). Agrega
+        `id_prestamo`: el préstamo en que se convirtió, o null.
+      x-permiso: [reservas.gestionar, cuenta.propia]
+      parameters:
+        - $ref: '#/components/parameters/Reserva'
+      responses:
+        '200': { $ref: '#/components/responses/UnaReserva' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+
+  /reservas/{reserva}/cancelacion:
+    post:
+      tags: [Reservas]
+      operationId: cancelarReserva
+      summary: Cancela una reserva pendiente
+      description: |
+        **Permiso:** `reservas.gestionar`, o el socio dueño (`404` si es de otro).
+
+        `motivo` es obligatorio para el personal (máx. 1000) y opcional para el socio (máx.
+        500). Si el socio no lo indica, se registra "Cancelada por el socio desde el portal
+        web." o "Cancelada por el socio desde la aplicación." según el cliente del token. El
+        ejemplar vuelve a quedar disponible. `409` si ya no está pendiente.
+      x-permiso: [reservas.gestionar, cuenta.propia]
+      parameters:
+        - $ref: '#/components/parameters/Reserva'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                motivo: { type: [string, 'null'], maxLength: 1000 }
+      responses:
+        '200': { $ref: '#/components/responses/UnaReserva' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/ReglaNegocio' }
+        '422': { $ref: '#/components/responses/Validacion' }
+
+  /reservas/{reserva}/ejecucion:
+    post:
+      tags: [Reservas]
+      operationId: retirarReserva
+      summary: Registra el retiro; la reserva pasa a préstamo
+      description: |
+        **Permiso:** `reservas.gestionar`.
+
+        La reserva pasa a `ejecutada` y se crea el préstamo. Si el socio tiene préstamos
+        vencidos en ese momento, la reserva se cancela y se informa el motivo (`409`).
+      x-permiso: reservas.gestionar
+      parameters:
+        - $ref: '#/components/parameters/Reserva'
+      responses:
+        '201':
+          description: Préstamo creado a partir de la reserva.
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespuestaPrestamo' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/ReglaNegocio' }
+
+  # ====================================================================================
+  # Usuarios
+  # ====================================================================================
+  /usuarios:
+    get:
+      tags: [Usuarios]
+      operationId: listarUsuarios
+      summary: Usuarios, con búsqueda
+      description: '**Permiso:** `usuarios.gestionar`. Incluye los dados de baja.'
+      x-permiso: usuarios.gestionar
+      parameters:
+        - { name: buscar, in: query, description: 'Nombre de usuario', schema: { type: string } }
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/PorPagina'
+      responses:
+        '200':
+          description: Una página de usuarios.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Paginado'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Usuario' } }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '422': { $ref: '#/components/responses/Validacion' }
+    post:
+      tags: [Usuarios]
+      operationId: crearUsuario
+      summary: Crea un usuario
+      description: '**Permiso:** `usuarios.gestionar`.'
+      x-permiso: usuarios.gestionar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre_usuario, password, password_confirmation, rol]
+              properties:
+                nombre_usuario: { type: string, maxLength: 50, pattern: '^[a-z0-9._-]+$', description: Único }
+                password: { type: string, format: password, minLength: 6 }
+                password_confirmation: { type: string, format: password }
+                rol: { $ref: '#/components/schemas/Rol' }
+                id_socio:
+                  type: [integer, 'null']
+                  description: Obligatorio si el rol es `socio`; un socio activo sin otro usuario.
+      responses:
+        '201':
+          description: Usuario creado.
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespuestaUsuario' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '422': { $ref: '#/components/responses/Validacion' }
+
+  /usuarios/{usuario}:
+    get:
+      tags: [Usuarios]
+      operationId: verUsuario
+      summary: Un usuario
+      description: '**Permiso:** `usuarios.gestionar`.'
+      x-permiso: usuarios.gestionar
+      parameters:
+        - $ref: '#/components/parameters/Usuario'
+      responses:
+        '200': { $ref: '#/components/responses/UnUsuario' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+    patch:
+      tags: [Usuarios]
+      operationId: modificarUsuario
+      summary: Modifica nombre, rol o socio vinculado
+      description: |
+        **Permiso:** `usuarios.gestionar`.
+
+        Todos los campos son opcionales. Si pasa a `socio` sin `id_socio`, conserva el socio que
+        ya tenía; si no tenía ninguno, `422`. Al personal no le queda socio vinculado. Si cambia
+        el rol o el socio, se revocan sus tokens. `409` si un administrador intenta quitarse a
+        sí mismo ese rol.
+      x-permiso: usuarios.gestionar
+      parameters:
+        - $ref: '#/components/parameters/Usuario'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nombre_usuario: { type: string, maxLength: 50, pattern: '^[a-z0-9._-]+$' }
+                rol: { $ref: '#/components/schemas/Rol' }
+                id_socio: { type: [integer, 'null'] }
+      responses:
+        '200': { $ref: '#/components/responses/UnUsuario' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/ReglaNegocio' }
+        '422': { $ref: '#/components/responses/Validacion' }
+    delete:
+      tags: [Usuarios]
+      operationId: darDeBajaUsuario
+      summary: Baja lógica de un usuario
+      description: |
+        **Permiso:** `usuarios.gestionar`.
+
+        Sin cuerpo. Revoca sus tokens. `409` sobre el propio usuario o sobre uno ya dado de baja.
+      x-permiso: usuarios.gestionar
+      parameters:
+        - $ref: '#/components/parameters/Usuario'
+      responses:
+        '204': { $ref: '#/components/responses/SinContenido' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/ReglaNegocio' }
+
+  /usuarios/{usuario}/reactivacion:
+    post:
+      tags: [Usuarios]
+      operationId: reactivarUsuario
+      summary: Reactiva un usuario dado de baja
+      description: '**Permiso:** `usuarios.gestionar`. `409` si ya está activo.'
+      x-permiso: usuarios.gestionar
+      parameters:
+        - $ref: '#/components/parameters/Usuario'
+      responses:
+        '200': { $ref: '#/components/responses/UnUsuario' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/ReglaNegocio' }
+
+  /usuarios/{usuario}/password:
+    put:
+      tags: [Usuarios]
+      operationId: asignarPassword
+      summary: Asigna una contraseña nueva
+      description: '**Permiso:** `usuarios.gestionar`. Revoca todos los tokens del usuario.'
+      x-permiso: usuarios.gestionar
+      parameters:
+        - $ref: '#/components/parameters/Usuario'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password, password_confirmation]
+              properties:
+                password: { type: string, format: password, minLength: 6 }
+                password_confirmation: { type: string, format: password }
+      responses:
+        '204': { $ref: '#/components/responses/SinContenido' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '422': { $ref: '#/components/responses/Validacion' }
+
+  # ====================================================================================
+  # Configuración
+  # ====================================================================================
+  /configuracion:
+    get:
+      tags: [Configuración]
+      operationId: verConfiguracion
+      summary: Plazos configurables
+      description: '**Permiso:** `configuracion.gestionar`.'
+      x-permiso: configuracion.gestionar
+      responses:
+        '200': { $ref: '#/components/responses/LaConfiguracion' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+    patch:
+      tags: [Configuración]
+      operationId: modificarConfiguracion
+      summary: Modifica los plazos
+      description: |
+        **Permiso:** `configuracion.gestionar`.
+
+        Uno o los dos valores; sin ninguno, `422`. Las suspensiones en curso conservan su fecha
+        de fin.
+      x-permiso: configuracion.gestionar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                suspension_dias: { type: integer, minimum: 1, maximum: 365 }
+                novedad_dias: { type: integer, minimum: 1, maximum: 365 }
+      responses:
+        '200': { $ref: '#/components/responses/LaConfiguracion' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '422': { $ref: '#/components/responses/Validacion' }
+
+# ======================================================================================
+# Componentes
+# ======================================================================================
+components:
+  securitySchemes:
+    token:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum
+      description: Token que entrega `POST /sesiones` (`data.token`), sin el prefijo "Bearer".
+
+  headers:
+    Location:
+      description: Dirección del recurso creado.
+      schema: { type: string, format: uri }
+
+  parameters:
+    Pagina:
+      name: page
+      in: query
+      description: Número de página, desde 1.
+      schema: { type: integer, minimum: 1, default: 1 }
+    PorPagina:
+      name: por_pagina
+      in: query
+      description: Elementos por página.
+      schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+    Buscar:
+      name: buscar
+      in: query
+      description: Título, autor o ISBN.
+      schema: { type: string }
+    LadoDni:
+      name: lado
+      in: path
+      required: true
+      schema: { type: string, enum: [frente, dorso] }
+    Libro:
+      { name: libro, in: path, required: true, description: '`id_libro`', schema: { type: integer } }
+    Ejemplar:
+      { name: ejemplar, in: path, required: true, description: '`id_ejemplar`', schema: { type: integer } }
+    Socio:
+      { name: socio, in: path, required: true, description: '`id_socio`', schema: { type: integer } }
+    Prestamo:
+      { name: prestamo, in: path, required: true, description: '`id_prestamo`', schema: { type: integer } }
+    Solicitud:
+      { name: solicitud, in: path, required: true, description: '`id_solicitud`', schema: { type: integer } }
+    Reserva:
+      { name: reserva, in: path, required: true, description: '`id_reserva`', schema: { type: integer } }
+    Usuario:
+      { name: usuario, in: path, required: true, description: '`id_usuario`', schema: { type: integer } }
+
+  requestBodies:
+    MotivoBaja:
+      required: true
+      description: La baja es lógica y queda en la auditoría con este motivo.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [motivo]
+            properties:
+              motivo: { type: string, maxLength: 1000 }
+
+  responses:
+    SinContenido:
+      description: Operación correcta, sin cuerpo.
+    NoAutenticado:
+      description: '`no_autenticado`: sin token, o con un token vencido o revocado. El cliente vuelve a pedir el ingreso.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { mensaje: La sesión venció o no es válida. Es necesario ingresar nuevamente., codigo: no_autenticado }
+    Prohibido:
+      description: '`prohibido`: el rol del usuario no tiene el permiso que pide la operación.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { mensaje: La cuenta no tiene permiso para realizar esta operación., codigo: prohibido }
+    NoEncontrado:
+      description: '`no_encontrado`: no existe, está dado de baja o es de otro socio.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { mensaje: El recurso solicitado no existe., codigo: no_encontrado }
+    ReglaNegocio:
+      description: '`regla_negocio`: el dato es válido, pero la operación no se puede hacer en el estado actual.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorReglaNegocio' }
+          example:
+            mensaje: El socio ya tiene 3 libros prestados.
+            codigo: regla_negocio
+            motivos: [El socio ya tiene 3 libros prestados.]
+    Validacion:
+      description: '`validacion`: datos con formato inválido, con el detalle por campo.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorValidacion' }
+          example:
+            mensaje: Los datos enviados no son válidos.
+            codigo: validacion
+            errores: { dni: [El DNI debe tener 8 dígitos, sin puntos.] }
+    DemasiadosIntentos:
+      description: '`demasiados_intentos`: se superó el límite de intentos.'
+      headers:
+        Retry-After:
+          description: Segundos que hay que esperar.
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { mensaje: Demasiados intentos. Esperar un momento y volver a probar., codigo: demasiados_intentos }
+    ImagenDni:
+      description: 'La imagen, con `Cache-Control: private, no-store`.'
+      content:
+        image/jpeg:
+          schema: { type: string, format: binary }
+    ListaDeTextos:
+      description: Valores distintos, en orden alfabético.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { type: array, items: { type: string } }
+          example: { data: [Informática, Matemática] }
+    UnLibro:
+      description: El libro.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: '#/components/schemas/Libro' }
+    UnEjemplar:
+      description: El ejemplar.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: '#/components/schemas/Ejemplar' }
+    UnSocio:
+      description: La ficha del socio.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/RespuestaSocio' }
+    UnPrestamo:
+      description: El préstamo.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/RespuestaPrestamo' }
+    UnaSolicitud:
+      description: La solicitud de renovación.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: '#/components/schemas/SolicitudRenovacion' }
+    UnaReserva:
+      description: La reserva.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/RespuestaReserva' }
+    UnUsuario:
+      description: El usuario.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/RespuestaUsuario' }
+    LaConfiguracion:
+      description: La configuración vigente.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data:
+                type: object
+                required: [suspension_dias, novedad_dias]
+                properties:
+                  suspension_dias: { type: integer, description: Días de suspensión al llegar al tope de sanciones }
+                  novedad_dias: { type: integer, description: Días en que un libro nuevo figura como novedad }
+
+  schemas:
+    # ---------------------------------------------------------------- Errores
+    Error:
+      type: object
+      required: [mensaje, codigo]
+      properties:
+        mensaje: { type: string, description: En español; se puede mostrar tal cual. }
+        codigo:
+          type: string
+          enum: [credenciales_invalidas, no_autenticado, cuenta_inhabilitada, prohibido, no_encontrado, metodo_no_permitido, regla_negocio, validacion, demasiados_intentos, error_http, error_servidor]
+    ErrorReglaNegocio:
+      allOf:
+        - $ref: '#/components/schemas/Error'
+        - type: object
+          required: [motivos]
+          properties:
+            motivos: { type: array, items: { type: string } }
+    ErrorValidacion:
+      allOf:
+        - $ref: '#/components/schemas/Error'
+        - type: object
+          required: [errores]
+          properties:
+            errores:
+              type: object
+              description: Campo → lista de mensajes.
+              additionalProperties: { type: array, items: { type: string } }
+
+    # ---------------------------------------------------------------- Paginado
+    Paginado:
+      type: object
+      required: [links, meta]
+      properties:
+        links:
+          type: object
+          required: [first, last, prev, next]
+          properties:
+            first: { type: [string, 'null'], format: uri }
+            last: { type: [string, 'null'], format: uri }
+            prev: { type: [string, 'null'], format: uri }
+            next: { type: [string, 'null'], format: uri, description: Para recorrer todas las páginas }
+        meta:
+          type: object
+          required: [current_page, last_page, per_page, total, from, to]
+          properties:
+            current_page: { type: integer }
+            last_page: { type: integer }
+            per_page: { type: integer }
+            total: { type: integer }
+            from: { type: [integer, 'null'] }
+            to: { type: [integer, 'null'] }
+            path: { type: string, format: uri }
+            links: { type: array, items: { type: object } }
+    Criterios:
+      type: object
+      required: [novedad_dias]
+      properties:
+        novedad_dias: { type: integer, description: 'Plazo de novedad vigente, en días' }
+
+    # ---------------------------------------------------------------- Acceso
+    Rol:
+      type: string
+      enum: [administrador, operador, socio]
+    Permiso:
+      type: string
+      enum: [circulacion.consultar, cuenta.propia, panel.consultar, socios.gestionar, libros.gestionar, prestamos.gestionar, reservas.gestionar, solicitudes.resolver, usuarios.gestionar, configuracion.gestionar]
+    Sesion:
+      type: object
+      required: [vence_el, usuario, socio, permisos]
+      properties:
+        vence_el: { type: [string, 'null'], format: date-time }
+        usuario: { $ref: '#/components/schemas/Usuario' }
+        socio:
+          oneOf:
+            - $ref: '#/components/schemas/Socio'
+            - type: 'null'
+        permisos:
+          type: array
+          description: Calculados con el rol actual; sirven para armar la interfaz, no la reemplazan.
+          items: { $ref: '#/components/schemas/Permiso' }
+    VerificacionRegistro:
+      type: object
+      required: [dni, correo]
+      properties:
+        dni: { type: string, pattern: '^[0-9]{8}$', description: Sin puntos }
+        correo: { type: string, format: email, maxLength: 100, description: El de la ficha; sin distinguir mayúsculas }
+    Usuario:
+      type: object
+      required: [id_usuario, nombre_usuario, rol, id_socio, activo, fecha_creacion]
+      properties:
+        id_usuario: { type: integer }
+        nombre_usuario: { type: string }
+        rol: { $ref: '#/components/schemas/Rol' }
+        id_socio: { type: [integer, 'null'], description: Null para el personal }
+        activo: { type: boolean }
+        fecha_creacion: { type: [string, 'null'], format: date-time }
+        socio:
+          description: Sólo en la gestión de usuarios.
+          oneOf:
+            - $ref: '#/components/schemas/SocioResumen'
+            - type: 'null'
+    RespuestaUsuario:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Usuario' }
+
+    # ---------------------------------------------------------------- Socios
+    DatosSocio:
+      type: object
+      properties:
+        apellido: { type: string, maxLength: 100 }
+        nombres: { type: string, maxLength: 100 }
+        dni: { type: string, pattern: '^[0-9]{8}$', description: Único }
+        domicilio: { type: string, maxLength: 200 }
+        localidad: { type: string, maxLength: 100 }
+        provincia: { type: string, maxLength: 100 }
+        telefono: { type: string, maxLength: 20 }
+        correo: { type: string, format: email, maxLength: 100 }
+        tipo: { type: string, enum: [alumno, profesor] }
+        carreras_o_materias: { type: string }
+    ArchivoDni:
+      type: string
+      format: binary
+      description: JPG, máx. 5 MB.
+    Socio:
+      type: object
+      required: [id_socio, apellido, nombres, dni, domicilio, localidad, provincia, telefono, correo, tipo, carreras_o_materias, fecha_alta, activo, dni_cargado, estado_cuenta]
+      properties:
+        id_socio: { type: integer }
+        apellido: { type: string }
+        nombres: { type: string }
+        dni: { type: string }
+        domicilio: { type: string }
+        localidad: { type: string }
+        provincia: { type: string }
+        telefono: { type: string }
+        correo: { type: string }
+        tipo: { type: string, enum: [alumno, profesor] }
+        carreras_o_materias: { type: [string, 'null'] }
+        fecha_alta: { type: [string, 'null'], format: date-time }
+        activo: { type: boolean, description: '`false` si la ficha se dio de baja' }
+        prestamos_activos: { type: integer, description: 'Sólo en el listado (`GET /socios`)' }
+        dni_cargado:
+          type: object
+          description: Sólo indica si están; las imágenes se piden aparte.
+          required: [frente, dorso]
+          properties:
+            frente: { type: boolean }
+            dorso: { type: boolean }
+        estado_cuenta: { $ref: '#/components/schemas/EstadoCuenta' }
+        historial_sanciones:
+          type: array
+          description: Sólo en la ficha que pide el personal.
+          items:
+            type: object
+            required: [fecha, accion, motivo, usuario]
+            properties:
+              fecha: { type: [string, 'null'], format: date-time }
+              accion: { type: string, enum: [aplicada, levantada, suspension_aplicada, suspension_cumplida] }
+              motivo: { type: [string, 'null'] }
+              usuario: { type: [string, 'null'], description: Nombre de usuario de quien lo registró }
+    EstadoCuenta:
+      type: object
+      required: [sancionado, sanciones_acumuladas, sanciones_vigentes, sanciones_para_suspender, suspendido_hasta, dias_de_suspension_restantes]
+      properties:
+        sancionado: { type: boolean, description: Sanción vigente }
+        sanciones_acumuladas: { type: integer, description: Contador guardado }
+        sanciones_vigentes: { type: integer, description: Las que cuentan hoy }
+        sanciones_para_suspender: { type: integer, description: Tope que dispara la suspensión }
+        suspendido_hasta: { type: [string, 'null'], format: date-time, description: Sólo si la suspensión está vigente }
+        dias_de_suspension_restantes: { type: integer }
+        resumen:
+          type: object
+          description: El mismo aviso que muestran la aplicación y el portal. No viene en el listado de socios.
+          required: [nivel, icono, titulo, detalle, puede_operar]
+          properties:
+            nivel: { type: string, enum: [danger, warning, success] }
+            icono: { type: string, description: 'Ícono de Bootstrap Icons, sin "bi-"' }
+            titulo: { type: string }
+            detalle: { type: string }
+            puede_operar: { type: boolean }
+    SocioResumen:
+      type: object
+      description: El socio dentro de un préstamo, una reserva, una solicitud o un usuario.
+      required: [id_socio, apellido, nombres, dni, telefono, correo]
+      properties:
+        id_socio: { type: integer }
+        apellido: { type: string }
+        nombres: { type: string }
+        dni: { type: string }
+        telefono: { type: string }
+        correo: { type: string }
+    RespuestaSocio:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Socio' }
+
+    # ---------------------------------------------------------------- Libros
+    LibroResumen:
+      type: object
+      required: [id_libro, titulo, autor, isbn, edicion, editorial, disciplina, fecha_alta]
+      properties:
+        id_libro: { type: integer }
+        titulo: { type: string }
+        autor: { type: string }
+        isbn: { type: string }
+        edicion: { type: string }
+        editorial: { type: string }
+        disciplina: { type: string }
+        fecha_alta: { type: [string, 'null'], format: date-time }
+    LibroPublico:
+      allOf:
+        - $ref: '#/components/schemas/LibroResumen'
+        - type: object
+          required: [descripcion_breve, portada_url, es_novedad, destacado, disponible]
+          properties:
+            descripcion_breve: { type: [string, 'null'], description: Recortada a 160 caracteres }
+            portada_url: { type: [string, 'null'], format: uri }
+            es_novedad: { type: boolean }
+            destacado: { type: boolean }
+            disponible: { type: boolean, description: Tiene algún ejemplar disponible }
+    LibroPublicoDetalle:
+      allOf:
+        - $ref: '#/components/schemas/LibroPublico'
+        - type: object
+          required: [descripcion]
+          properties:
+            descripcion: { type: [string, 'null'] }
+    Libro:
+      description: El libro para la gestión.
+      allOf:
+        - $ref: '#/components/schemas/LibroPublicoDetalle'
+        - type: object
+          required: [activo, total_ejemplares, ejemplares_disponibles]
+          properties:
+            activo: { type: boolean, description: '`false` si se dio de baja' }
+            total_ejemplares: { type: integer }
+            ejemplares_disponibles: { type: integer }
+    DatosLibro:
+      type: object
+      properties:
+        titulo: { type: string, maxLength: 200 }
+        isbn: { type: string, maxLength: 20 }
+        autor: { type: string, maxLength: 150 }
+        edicion: { type: string, maxLength: 50 }
+        editorial: { type: string, maxLength: 100 }
+        disciplina:
+          type: string
+          enum: [Informática, Matemática, Física, Química, Ingeniería, Administración, Economía, Derecho, Ciencias Sociales, Literatura, Historia, Filosofía, Biología, Medicina, Arquitectura, Arte, Educación, Psicología, Otro]
+        descripcion: { type: [string, 'null'], maxLength: 2000 }
+        destacado: { type: boolean }
+    ArchivoPortada:
+      type: string
+      format: binary
+      description: JPG, PNG o WEBP, máx. 2 MB. Se verifica que sea una imagen; SVG se rechaza.
+    RespuestaAltaLibro:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { $ref: '#/components/schemas/Libro' }
+        meta:
+          type: object
+          required: [isbn_existente, ejemplares_agregados]
+          properties:
+            isbn_existente: { type: boolean }
+            ejemplares_agregados: { type: integer }
+    EjemplarResumen:
+      type: object
+      required: [id_ejemplar, id_libro, codigo_ejemplar, estado]
+      properties:
+        id_ejemplar: { type: integer }
+        id_libro: { type: integer }
+        codigo_ejemplar: { type: string }
+        estado: { type: string, enum: [disponible, prestado, reservado, en_sala, baja] }
+    Ejemplar:
+      allOf:
+        - $ref: '#/components/schemas/EjemplarResumen'
+        - type: object
+          required: [observacion, fecha_alta]
+          properties:
+            observacion: { type: [string, 'null'] }
+            fecha_alta: { type: [string, 'null'], format: date-time }
+    Circulacion:
+      type: object
+      required: [id_libro, total_ejemplares, ejemplares_disponibles, proxima_devolucion]
+      properties:
+        id_libro: { type: integer }
+        total_ejemplares: { type: integer }
+        ejemplares_disponibles: { type: integer }
+        proxima_devolucion:
+          type: [string, 'null']
+          format: date-time
+          description: Sólo si no hay disponibles; nunca es una fecha pasada.
+    CirculacionDetalle:
+      allOf:
+        - $ref: '#/components/schemas/Circulacion'
+        - type: object
+          required: [ejemplares]
+          properties:
+            ejemplares:
+              type: array
+              description: Sólo los disponibles.
+              items:
+                type: object
+                required: [id_ejemplar, codigo_ejemplar]
+                properties:
+                  id_ejemplar: { type: integer }
+                  codigo_ejemplar: { type: string }
+
+    # ---------------------------------------------------------------- Circulación
+    Prestamo:
+      type: object
+      required: [id_prestamo, id_socio, id_ejemplar, id_reserva, tipo, fecha_retiro, fecha_vencimiento, fecha_devolucion, observacion_devolucion, renovado, estado, vencido, dias_retraso, libro, ejemplar, solicitud_renovacion]
+      properties:
+        id_prestamo: { type: integer }
+        id_socio: { type: integer }
+        id_ejemplar: { type: integer }
+        id_reserva: { type: [integer, 'null'], description: La reserva que lo originó }
+        tipo: { type: string, enum: [normal, sala] }
+        fecha_retiro: { type: [string, 'null'], format: date-time }
+        fecha_vencimiento: { type: [string, 'null'], format: date-time, description: '7 días hábiles hasta las 18:00' }
+        fecha_devolucion: { type: [string, 'null'], format: date-time }
+        observacion_devolucion: { type: [string, 'null'] }
+        renovado: { type: boolean }
+        estado: { type: string, enum: [activo, devuelto] }
+        vencido: { type: boolean, description: Calculado en el servidor }
+        dias_retraso: { type: integer, description: Calculado en el servidor }
+        libro: { $ref: '#/components/schemas/LibroResumen' }
+        ejemplar: { $ref: '#/components/schemas/EjemplarResumen' }
+        socio: { $ref: '#/components/schemas/SocioResumen' }
+        solicitud_renovacion:
+          description: La última solicitud de renovación, o null.
+          oneOf:
+            - $ref: '#/components/schemas/SolicitudRenovacion'
+            - type: 'null'
+    RespuestaPrestamo:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Prestamo' }
+    SolicitudRenovacion:
+      type: object
+      required: [id_solicitud, id_prestamo, id_socio, fecha_solicitud, estado, fecha_resolucion, motivo_resolucion]
+      properties:
+        id_solicitud: { type: integer }
+        id_prestamo: { type: integer }
+        id_socio: { type: integer }
+        fecha_solicitud: { type: [string, 'null'], format: date-time }
+        estado: { type: string, enum: [pendiente, aprobada, rechazada] }
+        fecha_resolucion: { type: [string, 'null'], format: date-time }
+        motivo_resolucion: { type: [string, 'null'] }
+        resuelta_por: { type: [string, 'null'], description: 'Sólo para el personal: quién la resolvió' }
+        prestamo:
+          type: object
+          description: En los listados y las resoluciones, lo que la bandeja necesita para resolver.
+          required: [id_prestamo, fecha_retiro, fecha_vencimiento, renovado, estado, vencido, libro, ejemplar, socio]
+          properties:
+            id_prestamo: { type: integer }
+            fecha_retiro: { type: [string, 'null'], format: date-time }
+            fecha_vencimiento: { type: [string, 'null'], format: date-time }
+            renovado: { type: boolean }
+            estado: { type: string, enum: [activo, devuelto] }
+            vencido: { type: boolean }
+            libro: { $ref: '#/components/schemas/LibroResumen' }
+            ejemplar: { $ref: '#/components/schemas/EjemplarResumen' }
+            socio: { $ref: '#/components/schemas/SocioResumen' }
+    Reserva:
+      type: object
+      required: [id_reserva, id_socio, id_ejemplar, fecha_inicio, fecha_fin, estado, vencida, fecha_retiro, fecha_cancelacion, motivo_cancelacion, fecha_creacion, libro, ejemplar]
+      properties:
+        id_reserva: { type: integer }
+        id_socio: { type: integer }
+        id_ejemplar: { type: integer }
+        fecha_inicio: { type: [string, 'null'], format: date, description: Día de retiro }
+        fecha_fin: { type: [string, 'null'], format: date }
+        estado: { type: string, enum: [pendiente, ejecutada, cancelada] }
+        vencida: { type: boolean, description: Pendiente y con el día de retiro ya pasado }
+        fecha_retiro: { type: [string, 'null'], format: date-time }
+        fecha_cancelacion: { type: [string, 'null'], format: date-time }
+        motivo_cancelacion: { type: [string, 'null'] }
+        fecha_creacion: { type: [string, 'null'], format: date-time }
+        libro: { $ref: '#/components/schemas/LibroResumen' }
+        ejemplar: { $ref: '#/components/schemas/EjemplarResumen' }
+        socio: { $ref: '#/components/schemas/SocioResumen' }
+        id_prestamo: { type: [integer, 'null'], description: 'Sólo en el detalle: el préstamo en que se convirtió' }
+    RespuestaReserva:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Reserva' }

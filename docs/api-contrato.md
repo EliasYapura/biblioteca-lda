@@ -17,7 +17,8 @@ formularios que envíen datos a controladores web.
 | Formato | JSON (UTF-8) en pedidos y respuestas; `multipart/form-data` sólo para subir imágenes |
 | Autenticación | Token Bearer de Laravel Sanctum, para los tres roles |
 | Rutas | `backend/routes/api.php` |
-| Pruebas | `backend/tests/Feature/Api/` |
+| Pruebas | `backend/tests/Feature/Api/`; `OpenApiTest` compara la documentación OpenAPI con la API real |
+| OpenAPI | [`openapi.yaml`](openapi.yaml), navegable en `{SERVIDOR}/documentacion-api` |
 
 Estado de cada endpoint: ✅ implementado según este contrato · 🔄 existe desde la etapa 2 y falta
 adaptarlo · 🔲 falta implementarlo. El relevamiento que da origen a este contrato está en
