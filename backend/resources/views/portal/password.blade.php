@@ -1,6 +1,11 @@
 @extends('layouts.app')
 
 @section('title', 'Cambiar mi Contraseña')
+@section('permiso', 'cuenta.propia')
+
+@push('scripts')
+    @vite('resources/js/paginas/portal/password.js')
+@endpush
 
 @section('actions')
     <a href="{{ route('portal.perfil') }}" class="btn btn-secondary">
@@ -13,25 +18,19 @@
         <div class="col-lg-6">
             <div class="card">
                 <div class="card-body">
-                    <form method="POST" action="{{ route('portal.perfil.password.update') }}">
-                        @csrf
-                        @method('PUT')
-
+                    {{--
+                        Se envía a PUT /api/v1/cuenta/password: cierra las demás sesiones (por
+                        ejemplo, la de la aplicación) y conserva la de esta pestaña.
+                    --}}
+                    <form id="form-password" novalidate>
                         <div class="mb-3">
                             <label for="password_actual" class="form-label">Contraseña actual *</label>
-                            <input type="password" id="password_actual" name="password_actual" required autocomplete="current-password"
-                                class="form-control @error('password_actual') is-invalid @enderror">
-                            @error('password_actual') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            <input type="password" id="password_actual" name="password_actual" required autocomplete="current-password" class="form-control">
                         </div>
                         <div class="mb-3">
                             <label for="password" class="form-label">Nueva contraseña *</label>
-                            <input type="password" id="password" name="password" minlength="6" required autocomplete="new-password"
-                                class="form-control @error('password') is-invalid @enderror">
-                            @error('password')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @else
-                                <small class="text-muted">Mínimo 6 caracteres.</small>
-                            @enderror
+                            <input type="password" id="password" name="password" minlength="6" required autocomplete="new-password" class="form-control">
+                            <small class="text-muted">Mínimo 6 caracteres.</small>
                         </div>
                         <div class="mb-3">
                             <label for="password_confirmation" class="form-label">Confirmar nueva contraseña *</label>

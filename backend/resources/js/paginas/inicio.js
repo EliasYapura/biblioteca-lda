@@ -8,6 +8,7 @@
 
 import { api } from '../api/cliente';
 import { obtenerSesion, tienePermiso } from '../api/sesion';
+import { mostrarEstadoDeLaCuenta } from '../comun/portal';
 import { mostrarError } from '../ui/avisos';
 import { hora, nombreCompleto } from '../ui/formato';
 import { listar, mostrarEstado, rellenar } from '../ui/plantillas';
@@ -44,16 +45,9 @@ async function cargarPanelDelPersonal() {
 }
 
 async function cargarEstadoDeLaCuenta() {
-    const contenedor = document.getElementById('estado-cuenta');
-
     try {
         const { data } = await api.obtener('/cuenta');
-        const resumen = data.socio.estado_cuenta.resumen;
-
-        contenedor.querySelector('.alert').classList.add(`alert-${resumen.nivel}`);
-        contenedor.querySelector('.bi').classList.add(`bi-${resumen.icono}`);
-        rellenar(contenedor, resumen);
-        contenedor.classList.remove('d-none');
+        mostrarEstadoDeLaCuenta(data.socio.estado_cuenta.resumen);
     } catch (error) {
         mostrarError(error);
     }

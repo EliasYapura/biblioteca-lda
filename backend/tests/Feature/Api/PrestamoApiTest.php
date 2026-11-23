@@ -234,15 +234,19 @@ class PrestamoApiTest extends TestCase
             ->assertJsonPath('data.0.id_socio', $this->usuario->id_socio);
     }
 
-    public function test_el_portal_web_no_ofrece_pedir_la_renovacion_a_un_socio_sancionado(): void
+    public function test_a_un_socio_sancionado_no_se_le_ofrece_ni_acepta_pedir_la_renovacion(): void
     {
-        $this->prestamo();
+        $prestamo = $this->prestamo();
         $this->usuario->socio->forceFill(['sancionado' => true, 'sanciones_acumuladas' => 1])->save();
 
-        $this->actingAs($this->usuario)
-            ->get(route('portal.prestamos'))
-            ->assertOk()
-            ->assertSee('El socio está sancionado y no puede renovar préstamos.');
+        // El portal y la aplicación no ofrecen el botón con este dato de GET /cuenta
+        // (resources/js/comun/portal.js), y la API rechaza el pedido igual.
+        $this->api()->getJson('/api/v1/cuenta')
+            ->assertJsonPath('data.socio.estado_cuenta.sancionado', true);
+
+        $this->postJson("/api/v1/prestamos/{$prestamo->id_prestamo}/solicitudes-renovacion")
+            ->assertStatus(409)
+            ->assertJsonPath('mensaje', 'El socio está sancionado y no puede renovar préstamos.');
     }
 
     // --- Ayudas -----------------------------------------------------------------

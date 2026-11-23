@@ -15,6 +15,8 @@ class CancelarReservaApiRequest extends FormRequest
 {
     public const MOTIVO_POR_DEFECTO = 'Cancelada por el socio desde la aplicación.';
 
+    public const MOTIVO_POR_DEFECTO_WEB = 'Cancelada por el socio desde el portal web.';
+
     public function authorize(): bool
     {
         return true;
@@ -41,7 +43,16 @@ class CancelarReservaApiRequest extends FormRequest
     {
         $motivo = trim((string) $this->validated('motivo'));
 
-        return $motivo === '' ? self::MOTIVO_POR_DEFECTO : $motivo;
+        if ($motivo !== '') {
+            return $motivo;
+        }
+
+        // El nombre del token dice de qué cliente viene ("web: …" o "app: …"): así la
+        // auditoría distingue el portal web de la aplicación, como antes de la etapa 3.
+        $token = $this->user()->currentAccessToken();
+        $desdeLaWeb = str_starts_with((string) ($token->name ?? ''), IngresoRequest::CLIENTE_WEB.':');
+
+        return $desdeLaWeb ? self::MOTIVO_POR_DEFECTO_WEB : self::MOTIVO_POR_DEFECTO;
     }
 
     private function esDelPersonal(): bool

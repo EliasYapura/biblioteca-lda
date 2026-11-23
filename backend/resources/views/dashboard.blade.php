@@ -96,15 +96,8 @@
                 </div>
             </div>
 
-            {{-- El mismo aviso que portal/partials/estado-cuenta, con el resumen de GET /cuenta. --}}
-            <div class="col-md-12 d-none" id="estado-cuenta">
-                <div class="alert d-flex gap-2" role="status">
-                    <i class="bi flex-shrink-0"></i>
-                    <div>
-                        <strong data-campo="titulo"></strong><br>
-                        <span data-campo="detalle"></span>
-                    </div>
-                </div>
+            <div class="col-md-12">
+                @include('portal.partials.estado-cuenta')
             </div>
 
             @foreach ([

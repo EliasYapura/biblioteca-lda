@@ -703,7 +703,8 @@ Los clientes, además, bloquean el botón mientras el pedido está en curso.
 ### 10.4. `POST /reservas/{id}/cancelacion` ✅
 
 `{ "motivo": "…" }`: obligatorio para el personal (máx. 1000), opcional para el socio (máx. 500).
-El ejemplar vuelve a quedar disponible. `200` → `Reserva` · `409` si ya no está pendiente.
+Si el socio no lo indica, se registra "Cancelada por el socio desde el portal web." o "…desde la
+aplicación." según el cliente del token. El ejemplar vuelve a quedar disponible. `200` → `Reserva` · `409` si ya no está pendiente.
 
 ### 10.5. `POST /reservas/{id}/ejecucion` ✅
 

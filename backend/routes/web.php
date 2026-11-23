@@ -101,20 +101,14 @@ Route::middleware('auth')->group(function () {
     // ====================================
     // PORTAL DEL SOCIO
     // ====================================
+    // Sólo las páginas: los datos y las operaciones van por la API con el token del socio,
+    // los mismos endpoints que usa la aplicación (/api/v1/cuenta, /prestamos, /reservas…).
     Route::middleware('can:portal-socio')->prefix('mi-cuenta')->name('portal.')
         ->controller(PortalSocioController::class)->group(function () {
             Route::get('perfil', 'perfil')->name('perfil');
-            Route::get('perfil/dni/{lado}', 'imagenDni')->whereIn('lado', ['frente', 'dorso'])->name('perfil.dni');
             Route::get('password', 'editPassword')->name('perfil.password.edit');
-            Route::put('password', 'updatePassword')->name('perfil.password.update');
             Route::get('prestamos', 'prestamos')->name('prestamos');
-            Route::post('prestamos/{prestamo}/renovacion', 'solicitarRenovacion')
-                ->name('prestamos.renovacion.solicitar');
             Route::get('reservas', 'reservas')->name('reservas.index');
             Route::get('reservas/nueva', 'createReserva')->name('reservas.create');
-            Route::post('reservas/{reserva}/cancelacion', 'cancelarReserva')
-                ->whereNumber('reserva')->name('reservas.cancelar');
-            Route::post('reservas', 'storeReserva')->name('reservas.store');
-            Route::get('libros/{libro}/ejemplares', 'ejemplaresDisponibles')->name('reservas.ejemplares');
         });
 });

@@ -270,13 +270,16 @@ class SesionApiTest extends TestCase
         $usuario = $this->socioConCuenta('lramirez');
         $this->ingresar('lramirez')->assertCreated();
 
-        $this->actingAs($usuario)->put(route('portal.perfil.password.update'), [
-            'password_actual' => self::CLAVE,
-            'password' => 'clave-nueva',
-            'password_confirmation' => 'clave-nueva',
-        ])->assertSessionHasNoErrors();
+        $this->app['auth']->forgetGuards();
+        $this->withToken($usuario->createToken('web: Firefox')->plainTextToken)
+            ->putJson('/api/v1/cuenta/password', [
+                'password_actual' => self::CLAVE,
+                'password' => 'clave-nueva',
+                'password_confirmation' => 'clave-nueva',
+            ])->assertNoContent();
 
-        $this->assertSame(0, $usuario->tokens()->count());
+        // Queda sólo la sesión del portal desde la que se cambió.
+        $this->assertSame(['web: Firefox'], $usuario->tokens()->pluck('name')->all());
     }
 
     public function test_la_cuenta_informa_la_suspension_vigente(): void

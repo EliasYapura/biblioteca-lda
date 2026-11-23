@@ -27,10 +27,9 @@ class SolicitudRenovacionTest extends TestCase
     {
         [$usuarioSocio, $prestamo] = $this->socioConPrestamo();
 
-        $this->actingAs($usuarioSocio)
-            ->post(route('portal.prestamos.renovacion.solicitar', $prestamo))
-            ->assertRedirect(route('portal.prestamos'))
-            ->assertSessionHas('success');
+        $this->comoSocio($usuarioSocio)
+            ->postJson("/api/v1/prestamos/{$prestamo->id_prestamo}/solicitudes-renovacion")
+            ->assertSuccessful();
 
         $this->assertDatabaseHas('solicitudes_renovacion', [
             'id_prestamo' => $prestamo->id_prestamo,
@@ -84,18 +83,22 @@ class SolicitudRenovacionTest extends TestCase
         $this->assertTrue($prestamo->fresh()->renovado);
     }
 
-    public function test_el_portal_no_ofrece_pedir_de_nuevo_lo_rechazado(): void
+    public function test_no_se_puede_pedir_de_nuevo_lo_rechazado(): void
     {
         [$usuarioSocio, $prestamo] = $this->socioConPrestamo();
         $servicio = app(SolicitudRenovacionService::class);
         $operador = Usuario::factory()->operador()->create();
         $servicio->rechazar($servicio->solicitar($prestamo), $operador->id_usuario, 'Otro socio espera el libro.');
 
-        $this->actingAs($usuarioSocio)
-            ->get(route('portal.prestamos'))
-            ->assertOk()
-            ->assertSee('ya rechazó la renovación')
-            ->assertDontSee(route('portal.prestamos.renovacion.solicitar', $prestamo));
+        // El préstamo informa el rechazo: con eso el portal y la aplicación no ofrecen
+        // volver a pedirla (resources/js/comun/portal.js). Y la API lo rechaza igual.
+        $this->comoSocio($usuarioSocio)
+            ->getJson("/api/v1/prestamos/{$prestamo->id_prestamo}")
+            ->assertJsonPath('data.solicitud_renovacion.estado', SolicitudRenovacion::ESTADO_RECHAZADA);
+
+        $this->postJson("/api/v1/prestamos/{$prestamo->id_prestamo}/solicitudes-renovacion")
+            ->assertStatus(409)
+            ->assertJsonPath('mensaje', fn (string $mensaje) => str_contains($mensaje, 'ya rechazó'));
     }
 
     public function test_no_se_puede_solicitar_un_prestamo_ya_renovado(): void
@@ -120,8 +123,8 @@ class SolicitudRenovacionTest extends TestCase
         [$usuarioSocio] = $this->socioConPrestamo();
         [, $prestamoAjeno] = $this->socioConPrestamo();
 
-        $this->actingAs($usuarioSocio)
-            ->post(route('portal.prestamos.renovacion.solicitar', $prestamoAjeno))
+        $this->comoSocio($usuarioSocio)
+            ->postJson("/api/v1/prestamos/{$prestamoAjeno->id_prestamo}/solicitudes-renovacion")
             ->assertNotFound();
 
         $this->assertDatabaseMissing('solicitudes_renovacion', [
@@ -244,6 +247,11 @@ class SolicitudRenovacionTest extends TestCase
         $this->actingAs($operador)->post("/solicitudes-renovacion/{$solicitud->id_solicitud}/rechazo", ['motivo' => 'Prueba'])->assertNotFound();
 
         $this->assertTrue($solicitud->fresh()->estaPendiente());
+    }
+
+    private function comoSocio(Usuario $usuario): static
+    {
+        return $this->withToken($usuario->createToken('web: prueba')->plainTextToken);
     }
 
     private function comoOperador(): static
